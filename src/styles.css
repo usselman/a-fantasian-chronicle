@@ -1,0 +1,99 @@
+:root {
+  --vellum: #eee1bd;
+  --bone: #f7efd6;
+  --ink: #342416;
+  --rubric: #9d2f27;
+  --purple: #3f2c63;
+  --lapis: #263f7c;
+  --malachite: #356846;
+  --ochre: #b58a2a;
+  --soot: #17120d;
+  color: var(--ink);
+  background: var(--soot);
+  font-family: Iowan Old Style, Palatino, Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+button, select { font: inherit; }
+button:focus-visible, select:focus-visible { outline: 3px solid var(--lapis); outline-offset: 3px; }
+
+.app-shell {
+  min-height: 100vh;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  background: radial-gradient(circle at top, #2b2118, var(--soot));
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin: 0 auto 1rem;
+  max-width: 68rem;
+}
+
+.controls button, .controls select {
+  border: 1px solid #6f5735;
+  background: var(--bone);
+  color: var(--ink);
+  padding: 0.55rem 0.75rem;
+}
+
+.stage {
+  display: grid;
+  place-items: start center;
+}
+
+.folio {
+  width: min(100%, 66rem);
+  min-height: 78vh;
+  padding: clamp(1.2rem, 4vw, 3.5rem);
+  background:
+    linear-gradient(90deg, rgba(88, 61, 35, 0.08), transparent 16%, transparent 84%, rgba(88, 61, 35, 0.08)),
+    repeating-linear-gradient(2deg, rgba(80, 58, 30, 0.035) 0 2px, transparent 2px 7px),
+    var(--vellum);
+  border: 10px double #8c6b37;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.folio-header {
+  border-bottom: 2px solid var(--rubric);
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+h1 { font-size: clamp(1.8rem, 5vw, 3.3rem); margin: 0 0 0.35rem; letter-spacing: 0; }
+.folio-meta, .folio-footer { color: #60462a; font-size: 0.95rem; }
+.folio-body { columns: 2 18rem; column-gap: 2.5rem; line-height: 1.58; max-width: 58rem; margin: 0 auto; }
+.family-hymn .folio-body, .family-lament .folio-body { columns: 1; max-width: 42rem; }
+.manuscript-p { margin: 0 0 1rem; text-align: justify; }
+.dropcap::first-letter { float: left; font-size: 4rem; line-height: 0.8; color: var(--rubric); padding-right: 0.25rem; }
+.rubric { color: var(--rubric); font-variant: small-caps; break-inside: avoid; }
+.quotation { border-left: 3px solid var(--ochre); margin: 0 0 1rem; padding-left: 1rem; break-inside: avoid; }
+.quotation cite { display: block; color: var(--purple); font-style: normal; font-variant: small-caps; }
+.verse p { margin: 0.1rem 0 0.1rem 1.5rem; text-indent: -1.5rem; }
+.refrain { color: var(--rubric); font-style: italic; }
+.clause-list { break-inside: avoid; padding-left: 1.4rem; }
+.gloss { color: #5b3e27; font-size: 0.92rem; border-top: 1px solid rgba(80, 58, 30, 0.25); padding-top: 0.35rem; break-inside: avoid; }
+.dissenting { color: var(--malachite); }
+.lacuna { color: #6f5735; letter-spacing: 0; margin: 1rem 0; }
+.folio-art { break-inside: avoid; margin: 0 0 1rem; text-align: center; }
+.folio-art canvas { width: 144px; height: 144px; image-rendering: pixelated; border: 3px solid var(--ink); background: var(--bone); }
+.folio-art figcaption { font-size: 0.82rem; color: var(--purple); }
+.genealogy { color: var(--lapis); margin-bottom: 1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+.failure { min-height: auto; max-width: 42rem; }
+
+@media (max-width: 720px) {
+  .app-shell { padding: 0.5rem; }
+  .folio { border-width: 6px; min-height: 80vh; }
+  .folio-body { columns: 1; }
+  .controls { justify-content: stretch; }
+  .controls button, .controls select { flex: 1 1 12rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .folio { animation: ink-settle 220ms ease-out; }
+  @keyframes ink-settle { from { opacity: 0.72; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+}
