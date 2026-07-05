@@ -2,8 +2,10 @@
 
 Palette variables live in `src/styles.css`: warm vellum, bone, brown-black ink, faded rubric red, imperial purple, lapis blue, malachite green, ochre, and soot.
 
-Typography uses a restrained system serif stack for readable body prose. Layouts support one or two columns depending on document family, with rubrics, glosses, lacunae, verse indentation, folio numbers, and deterministic pixel-art illustrations.
+Typography uses Cardinal as the default printed manuscript face, with Cardinal Alternate for the cover, folio marks, and initials. Later hands use Achilles, DeiGratia, and 1413 Cursive through generated hand identities. Original body prose remains printed; annotations and autographs use handwritten fonts.
 
-Pixel art uses a small logical grid, nearest-neighbor scaling, limited palette, and symbolic symmetry. It should suggest icon panels, seals, beasts, diagrams, plants, ritual objects, and mosaic fields without copying real manuscript art or game sprites.
+The cover is a dark worn object with impressed title and seal ornament. Interior pages use a vellum surface with a deterministic embedded pixel-art figure framed within the text flow. The figure uses a small mirrored grid, nearest-neighbor scaling, and sigil captions while keeping the surrounding prose as selectable DOM text.
+
+Semantic labels use procedural inline SVG sigils. Decorative border marks and stains are hidden from assistive technology; semantic sigils carry accessible labels. Footnotes occupy a lower commentary region with handwritten typography and bidirectional sigil links.
 
 Avoid glass effects, dashboards, stock fantasy borders, copied manuscript scans, external font CDNs, and unreadable novelty body fonts. Respect reduced motion and keep controls subordinate to the folio.

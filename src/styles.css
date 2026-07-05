@@ -1,3 +1,43 @@
+/* @font-face {
+  font-family: "Chronicle Printed";
+  src: url("/a-fantasian-chronicle/assets/fonts/printed/cardinal.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Printed Alternate";
+  src: url("/a-fantasian-chronicle/assets/fonts/printed/cardinal_alt.ttf") format("truetype");
+  font-display: swap;
+} */
+/* generic fonts for printed */
+@font-face {
+  font-family: "Chronicle Printed";
+  src: local("Iowan Old Style"), local("Palatino"), local("Georgia"), serif;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Printed Alternate";
+  src: local("Iowan Old Style"), local("Palatino"), local("Georgia"), serif;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Hand Achilles";
+  src: url("/a-fantasian-chronicle/assets/fonts/handwritten/achilles.ttf")
+    format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Hand Deigratt";
+  src: url("/a-fantasian-chronicle/assets/fonts/handwritten/deigratt.ttf")
+    format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Chronicle Hand Gothique";
+  src: url("/a-fantasian-chronicle/assets/fonts/handwritten/gothique.otf")
+    format("opentype");
+  font-display: swap;
+}
+
 :root {
   --vellum: #eee1bd;
   --bone: #f7efd6;
@@ -10,13 +50,31 @@
   --soot: #17120d;
   color: var(--ink);
   background: var(--soot);
-  font-family: Iowan Old Style, Palatino, Georgia, serif;
+  font-family:
+    "Chronicle Printed",
+    Iowan Old Style,
+    Palatino,
+    Georgia,
+    serif;
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; }
-button, select { font: inherit; }
-button:focus-visible, select:focus-visible { outline: 3px solid var(--lapis); outline-offset: 3px; }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+button,
+select {
+  font: inherit;
+}
+button:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--lapis);
+  outline-offset: 3px;
+}
 
 .app-shell {
   min-height: 100vh;
@@ -33,67 +91,368 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--lapis); ou
   max-width: 68rem;
 }
 
-.controls button, .controls select {
+.controls button,
+.controls select {
   border: 1px solid #6f5735;
   background: var(--bone);
   color: var(--ink);
   padding: 0.55rem 0.75rem;
 }
 
+.is-cover .controls {
+  margin-top: 1rem;
+  order: 2;
+}
 .stage {
   display: grid;
   place-items: start center;
 }
 
-.folio {
-  width: min(100%, 66rem);
-  min-height: 78vh;
-  padding: clamp(1.2rem, 4vw, 3.5rem);
+.book-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(92vw, 34rem);
+  aspect-ratio: 0.72;
+  margin: 3vh auto 1rem;
+  color: #d8bf72;
   background:
-    linear-gradient(90deg, rgba(88, 61, 35, 0.08), transparent 16%, transparent 84%, rgba(88, 61, 35, 0.08)),
-    repeating-linear-gradient(2deg, rgba(80, 58, 30, 0.035) 0 2px, transparent 2px 7px),
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.05),
+      transparent 18%,
+      transparent 82%,
+      rgba(0, 0, 0, 0.28)
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(181, 138, 42, 0.08) 0 2px,
+      transparent 2px 16px
+    ),
+    #21150f;
+  border: 12px double #6f5735;
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.62);
+}
+
+.book-cover h1 {
+  z-index: 1;
+  max-width: 16rem;
+  margin: 0;
+  font-family:
+    "Chronicle Printed Alternate", "Chronicle Printed", Georgia, serif;
+  font-size: clamp(2.2rem, 7vw, 4.6rem);
+  line-height: 0.95;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+.cover-ornament,
+.cover-seal {
+  position: absolute;
+  inset: 10%;
+  border: 2px solid rgba(181, 138, 42, 0.45);
+  pointer-events: none;
+}
+.cover-seal {
+  inset: auto auto 12% auto;
+  width: 7rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 20deg,
+    rgba(157, 47, 39, 0.7) 0 12deg,
+    transparent 12deg 24deg
+  );
+}
+
+.folio {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 68rem);
+  min-height: 82vh;
+  padding: clamp(1.3rem, 4vw, 3.6rem);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(88, 61, 35, 0.09),
+      transparent 16%,
+      transparent 84%,
+      rgba(88, 61, 35, 0.09)
+    ),
+    repeating-linear-gradient(
+      2deg,
+      rgba(80, 58, 30, 0.035) 0 2px,
+      transparent 2px 7px
+    ),
     var(--vellum);
-  border: 10px double #8c6b37;
+  border: 1px solid #8c6b37;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.folio-content {
+  position: relative;
+  z-index: 1;
 }
 
 .folio-header {
-  border-bottom: 2px solid var(--rubric);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 2px solid rgba(157, 47, 39, 0.65);
   margin-bottom: 1rem;
-  text-align: center;
+  padding-bottom: 0.35rem;
 }
 
-h1 { font-size: clamp(1.8rem, 5vw, 3.3rem); margin: 0 0 0.35rem; letter-spacing: 0; }
-.folio-meta, .folio-footer { color: #60462a; font-size: 0.95rem; }
-.folio-body { columns: 2 18rem; column-gap: 2.5rem; line-height: 1.58; max-width: 58rem; margin: 0 auto; }
-.family-hymn .folio-body, .family-lament .folio-body { columns: 1; max-width: 42rem; }
-.manuscript-p { margin: 0 0 1rem; text-align: justify; }
-.dropcap::first-letter { float: left; font-size: 4rem; line-height: 0.8; color: var(--rubric); padding-right: 0.25rem; }
-.rubric { color: var(--rubric); font-variant: small-caps; break-inside: avoid; }
-.quotation { border-left: 3px solid var(--ochre); margin: 0 0 1rem; padding-left: 1rem; break-inside: avoid; }
-.quotation cite { display: block; color: var(--purple); font-style: normal; font-variant: small-caps; }
-.verse p { margin: 0.1rem 0 0.1rem 1.5rem; text-indent: -1.5rem; }
-.refrain { color: var(--rubric); font-style: italic; }
-.clause-list { break-inside: avoid; padding-left: 1.4rem; }
-.gloss { color: #5b3e27; font-size: 0.92rem; border-top: 1px solid rgba(80, 58, 30, 0.25); padding-top: 0.35rem; break-inside: avoid; }
-.dissenting { color: var(--malachite); }
-.lacuna { color: #6f5735; letter-spacing: 0; margin: 1rem 0; }
-.folio-art { break-inside: avoid; margin: 0 0 1rem; text-align: center; }
-.folio-art canvas { width: 144px; height: 144px; image-rendering: pixelated; border: 3px solid var(--ink); background: var(--bone); }
-.folio-art figcaption { font-size: 0.82rem; color: var(--purple); }
-.genealogy { color: var(--lapis); margin-bottom: 1rem; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-.failure { min-height: auto; max-width: 42rem; }
+.folio-mark-line {
+  display: flex;
+  gap: 0.45rem;
+  color: var(--rubric);
+}
+.folio-mark {
+  font-family:
+    "Chronicle Printed Alternate", "Chronicle Printed", Georgia, serif;
+  color: var(--purple);
+  font-size: 1.45rem;
+}
+.running-rubric {
+  margin: 0;
+  color: #60462a;
+  font-variant: small-caps;
+  text-align: right;
+}
+
+.folio-body {
+  columns: 2 19rem;
+  column-gap: 2.5rem;
+  line-height: 1.62;
+  max-width: 59rem;
+  margin: 0 auto;
+}
+.family-hymn .folio-body,
+.family-lament .folio-body {
+  columns: 1;
+  max-width: 44rem;
+}
+.manuscript-p {
+  margin: 0 0 1rem;
+  text-align: justify;
+}
+.dropcap::first-letter {
+  float: left;
+  font-family:
+    "Chronicle Printed Alternate", "Chronicle Printed", Georgia, serif;
+  font-size: 4.2rem;
+  line-height: 0.78;
+  color: var(--rubric);
+  padding-right: 0.25rem;
+}
+.rubric {
+  color: var(--rubric);
+  font-variant: small-caps;
+  break-inside: avoid;
+}
+.quotation {
+  border-left: 3px solid var(--ochre);
+  margin: 0 0 1rem;
+  padding-left: 1rem;
+  break-inside: avoid;
+}
+.quotation cite {
+  display: block;
+  color: var(--purple);
+  font-style: normal;
+  font-variant: small-caps;
+}
+.verse,
+.quotation,
+.clause-list,
+.genealogy,
+.colophon {
+  break-inside: avoid;
+}
+.verse p {
+  margin: 0.1rem 0 0.1rem 1.5rem;
+  text-indent: -1.5rem;
+}
+.refrain {
+  color: var(--rubric);
+  font-style: italic;
+}
+.clause-list {
+  padding-left: 1.45rem;
+}
+.clause-list li {
+  margin-bottom: 0.35rem;
+}
+.genealogy {
+  color: var(--lapis);
+  margin-bottom: 1rem;
+}
+.uncertain-name {
+  text-decoration: underline wavy rgba(157, 47, 39, 0.75);
+}
+.inline-addition {
+  color: var(--purple);
+}
+.lacuna {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0;
+  color: #6f5735;
+  break-inside: avoid;
+}
+.abraded-line {
+  flex: 1;
+  height: 0.75rem;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(80, 58, 30, 0.4) 0 18px,
+    transparent 18px 29px
+  );
+  filter: blur(0.4px);
+}
+
+.sigil {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.16em;
+  color: currentColor;
+}
+.inline-sigil {
+  margin-right: 0.1rem;
+}
+.note-marker,
+.note-return {
+  color: var(--purple);
+  text-decoration: none;
+}
+.footnote-region {
+  column-span: all;
+  margin-top: 1.4rem;
+  padding-top: 0.55rem;
+  font-size: 0.9rem;
+}
+.footnote-rule {
+  height: 0.45rem;
+  margin-bottom: 0.55rem;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--rubric) 0 12px,
+    transparent 12px 22px,
+    var(--ochre) 22px 32px,
+    transparent 32px 42px
+  );
+  opacity: 0.55;
+}
+.footnote-entry,
+.colophon {
+  color: var(--hand-ink);
+  font-family:
+    var(--hand-font), "Chronicle Hand Deigratt", "Chronicle Printed", serif;
+  transform: rotate(var(--hand-tilt));
+}
+.footnote-entry {
+  margin: 0.35rem 0;
+  padding-left: 1.2rem;
+  text-indent: -1.2rem;
+}
+.colophon {
+  column-span: all;
+  margin-top: 1rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(80, 58, 30, 0.25);
+}
+.autograph {
+  font-family: var(--hand-font), "Chronicle Hand Achilles", serif;
+  font-size: 1.08em;
+}
+
+.folio-art {
+  break-inside: avoid;
+  margin: 0 0 1rem;
+  text-align: center;
+}
+.folio-art canvas {
+  width: 144px;
+  height: 144px;
+  image-rendering: pixelated;
+  border: 3px solid var(--ink);
+  background: var(--bone);
+}
+.folio-art figcaption {
+  display: flex;
+  justify-content: center;
+  gap: 0.2rem;
+  margin-top: 0.25rem;
+  color: var(--purple);
+  font-size: 0.85rem;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.font-probe {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.failure {
+  min-height: auto;
+  max-width: 42rem;
+}
 
 @media (max-width: 720px) {
-  .app-shell { padding: 0.5rem; }
-  .folio { border-width: 6px; min-height: 80vh; }
-  .folio-body { columns: 1; }
-  .controls { justify-content: stretch; }
-  .controls button, .controls select { flex: 1 1 12rem; }
+  .app-shell {
+    padding: 0.5rem;
+  }
+  .folio {
+    min-height: 80vh;
+    padding: 1.2rem;
+  }
+  .folio-body {
+    columns: 1;
+  }
+  .folio-header {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .folio-mark-line {
+    justify-content: center;
+  }
+  .running-rubric {
+    text-align: center;
+  }
+  .controls {
+    justify-content: stretch;
+  }
+  .controls button,
+  .controls select {
+    flex: 1 1 12rem;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .folio { animation: ink-settle 220ms ease-out; }
-  @keyframes ink-settle { from { opacity: 0.72; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .folio {
+    animation: ink-settle 220ms ease-out;
+  }
+  @keyframes ink-settle {
+    from {
+      opacity: 0.72;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }

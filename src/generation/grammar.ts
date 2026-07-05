@@ -1,11 +1,16 @@
-import type { Rng } from './rng';
+import type { Rng } from "./rng";
 
 export interface Weighted<T> {
   value: T;
   weight?: number;
 }
 
-export function choose<T>(rng: Rng, choices: readonly Weighted<T>[], trace: string[], label: string): T {
+export function choose<T>(
+  rng: Rng,
+  choices: readonly Weighted<T>[],
+  trace: string[],
+  label: string,
+): T {
   if (choices.length === 0) throw new Error(`No choices for ${label}`);
   const total = choices.reduce((sum, choice) => sum + (choice.weight ?? 1), 0);
   if (total <= 0) throw new Error(`Invalid weights for ${label}`);
@@ -21,6 +26,8 @@ export function choose<T>(rng: Rng, choices: readonly Weighted<T>[], trace: stri
 }
 
 export function sentence(parts: string[]): string {
-  const text = parts.join(' ').replace(/\s+/g, ' ').trim();
-  return text.endsWith('.') || text.endsWith('?') || text.endsWith('!') ? text : `${text}.`;
+  const text = parts.join(" ").replace(/\s+/g, " ").trim();
+  return text.endsWith(".") || text.endsWith("?") || text.endsWith("!")
+    ? text
+    : `${text}.`;
 }

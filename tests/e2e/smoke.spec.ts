@@ -1,35 +1,96 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from "@playwright/test";
 
-test('production folio loads under Pages base path and remains interactive', async ({ page }) => {
+test("cover opens into an interior folio", async ({ page }) => {
   const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
   });
-  const failed: string[] = [];
-  page.on('response', (response) => {
-    if (response.status() === 404) failed.push(response.url());
-  });
-  await page.goto('/a-fantasian-chronicle/');
-  await expect(page.locator('.folio')).toBeVisible();
-  const initial = await page.locator('.folio-body').innerText();
-  expect(initial.trim().length).toBeGreaterThan(100);
-  await page.getByRole('button', { name: 'Open the book to a random page' }).click();
-  const second = await page.locator('.folio-body').innerText();
-  expect(second.trim().length).toBeGreaterThan(100);
-  expect(second).not.toEqual(initial);
-  await page.getByRole('button', { name: 'Next random page' }).click();
-  expect((await page.locator('.folio-body').innerText()).trim().length).toBeGreaterThan(100);
-  await page.reload();
-  await expect(page.locator('.folio')).toBeVisible();
-  expect(failed).toEqual([]);
+  await page.goto("/a-fantasian-chronicle/");
+  await expect(page.locator(".book-cover")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "A Fantasian Chronicle" }),
+  ).toBeVisible();
+  await expect(page.locator(".folio")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Open the book to a random page" })
+    .click();
+  await expect(page.locator(".book-cover")).toHaveCount(0);
+  await expect(page.locator(".folio")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("seed")).toBeTruthy();
+  await expect(
+    page.getByRole("heading", { name: "A Fantasian Chronicle" }),
+  ).toHaveCount(0);
+  expect(
+    (await page.locator(".folio-body").innerText()).trim().length,
+  ).toBeGreaterThan(200);
   expect(errors).toEqual([]);
 });
 
-test('seed permalink recreates the same folio', async ({ page }) => {
-  await page.goto('/a-fantasian-chronicle/?seed=permalink-42');
-  const first = await page.locator('.folio').innerText();
-  await page.goto('/a-fantasian-chronicle/?seed=permalink-42');
-  await expect(page.locator('.folio')).toContainText('A Fantasian Chronicle');
-  expect(await page.locator('.folio').innerText()).toEqual(first);
+test("direct seed bypasses cover and reproduces the same page", async ({
+  page,
+}) => {
+  await page.goto("/a-fantasian-chronicle/?seed=permalink-42");
+  await expect(page.locator(".book-cover")).toHaveCount(0);
+  await expect(page.locator(".folio")).toBeVisible();
+  const first = await page.locator(".folio").innerText();
+  const canvasBox = await page.locator(".folio-art canvas").boundingBox();
+  expect(canvasBox?.width).toBeGreaterThan(200);
+  await page.reload();
+  await expect(page.locator(".folio")).toBeVisible();
+  expect(await page.locator(".folio").innerText()).toEqual(first);
+});
+
+test("footnote sigils are linked and handwritten", async ({ page }) => {
+  await page.goto("/a-fantasian-chronicle/?seed=footnote-e2e");
+  const marker = page.locator(".note-marker").first();
+  await expect(marker).toBeVisible();
+  await marker.focus();
+  await marker.press("Enter");
+  await expect(page.locator(".footnote-entry").first()).toBeVisible();
+  const font = await page
+    .locator(".footnote-entry")
+    .first()
+    .evaluate((node) => getComputedStyle(node).fontFamily);
+  expect(font).toContain("Chronicle Hand");
+  await page.locator(".note-return").first().press("Enter");
+  await expect(marker).toBeFocused();
+  const visible = await page.locator(".folio").innerText();
+  expect(visible).not.toMatch(
+    /Later hand:|Judgment:|Green hand:|Dubious:|Habitat:|Use:|Sign:|Reliability:|copied by/,
+  );
+});
+
+test("embedded art, fonts, and assets load under the Pages base path", async ({
+  page,
+}) => {
+  const failed: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() === 404) failed.push(response.url());
+  });
+  await page.goto("/a-fantasian-chronicle/?seed=font-art-e2e");
+  await expect(page.locator(".folio-art")).toBeVisible();
+  await expect(page.locator(".folio-art canvas")).toBeVisible();
+  const bodyFont = await page
+    .locator("body")
+    .evaluate((node) => getComputedStyle(node).fontFamily);
+  expect(bodyFont).toContain("Chronicle Printed");
+  const fontStatus = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return {
+      printed: document.fonts.check('16px "Chronicle Printed"'),
+      alternate: document.fonts.check('16px "Chronicle Printed Alternate"'),
+      achilles: document.fonts.check('16px "Chronicle Hand Achilles"'),
+      deigratt: document.fonts.check('16px "Chronicle Hand Deigratt"'),
+      gothique: document.fonts.check('16px "Chronicle Hand Gothique"'),
+    };
+  });
+  expect(fontStatus).toEqual({
+    printed: true,
+    alternate: true,
+    achilles: true,
+    deigratt: true,
+    gothique: true,
+  });
+  expect(failed).toEqual([]);
 });

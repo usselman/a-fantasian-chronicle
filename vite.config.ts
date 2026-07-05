@@ -1,11 +1,11 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: '/a-fantasian-chronicle/',
+  base: "/a-fantasian-chronicle/",
   build: {
-    target: 'es2022'
+    target: "es2022",
   },
   test: {
-    exclude: ['tests/e2e/**', 'node_modules/**', 'dist/**']
-  }
+    exclude: ["tests/e2e/**", "node_modules/**", "dist/**"],
+  },
 });

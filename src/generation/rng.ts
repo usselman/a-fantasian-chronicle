@@ -31,15 +31,17 @@ export function createRng(seed: string): Rng {
       return Math.floor(api.next() * (max - min + 1)) + min;
     },
     pick(items) {
-      if (items.length === 0) throw new Error('Cannot pick from an empty list');
+      if (items.length === 0) throw new Error("Cannot pick from an empty list");
       return items[api.int(0, items.length - 1)];
     },
     chance(probability) {
       return api.next() < probability;
     },
     fork(label) {
-      return createRng(`${seed}:${label}:${Math.floor(api.next() * 1_000_000_000)}`);
-    }
+      return createRng(
+        `${seed}:${label}:${Math.floor(api.next() * 1_000_000_000)}`,
+      );
+    },
   };
   return api;
 }

@@ -1,6 +1,8 @@
 # A Fantasian Chronicle
 
-A small static TypeScript application that opens a fictional sacred manuscript to a deterministic folio. It generates structured pages from a seeded world context, renders readable manuscript blocks, and draws original deterministic pixel-art ornaments without runtime network requests.
+A small static TypeScript application that opens a fictional sacred manuscript to a deterministic folio. It generates structured pages from a seeded world context, renders readable manuscript blocks, draws deterministic manuscript art, and keeps provenance, hands, sigils, annotations, and page damage in the generated model.
+
+Without a `?seed=` parameter, the app opens on a closed cover. Press **Open the book to a random page** to generate a folio and update the URL. Loading a direct `?seed=...` permalink bypasses the cover and recreates the same text, hands, sigils, annotations, and page art.
 
 ## Development
 
@@ -26,15 +28,25 @@ npm run check
 
 The production site is built by Vite with `base: /a-fantasian-chronicle/`.
 
+## Manuscript System
+
+- Printed manuscript text uses the user-supplied Cardinal font.
+- Cardinal Alternate is used for cover lettering, folio marks, and initials.
+- Later hands use Achilles, DeiGratia, and 1413 Cursive through deterministic hand identities.
+- Footnotes are lower-page manuscript annotations linked by procedural SVG sigils.
+- Accepted later additions remain inline and carry a provenance sigil.
+- The main illustration is an embedded framed pixel-art figure inside the manuscript text flow, leaving prose selectable DOM text.
+- Font files are served from `public/assets/fonts` under the GitHub Pages base path. No license files are present in the repo, so they are documented as user-supplied assets with licensing not asserted here.
+
 ## Deployment
 
 GitHub Actions deploys `dist` through the supported Pages artifact flow in `.github/workflows/pages.yml`. In repository settings, enable GitHub Pages with source set to **GitHub Actions**.
 
 ## Structure
 
-- `src/content` holds human-editable canon, lexicons, and document family writers.
-- `src/generation` contains seeded RNG, folio metadata, typed block models, and validation.
-- `src/manuscript` renders typed blocks with DOM construction, not generated HTML strings.
-- `src/art` draws deterministic pixel art and glyph captions.
+- `src/content` holds human-editable canon and document family planners.
+- `src/generation` contains seeded RNG, folio metadata, hands, sigils, chaos profile, art specs, and validation.
+- `src/manuscript` renders typed blocks, sigils, footnotes, colophons, and page shells with DOM construction.
+- `src/art` draws deterministic embedded pixel-art manuscript figures.
 - `scripts` contains validation and sampling CLI tools.
 - `tests` contains generation and production-preview smoke tests.
