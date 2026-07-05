@@ -1,68 +1,19 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Open a deterministic fictional sacred manuscript to an arbitrary folio." />
     <title>A Fantasian Chronicle</title>
-    <style>
-      .hero {
-        color: blue;
-      }
-      .event {
-        color: red;
-      }
-    </style>
   </head>
-  <body
-    style="
-      border: 1em ridge #000;
-      border-width: 1em;
-
-      /* margin: 0.5em; */
-      background-color: #ffe;
-      height: 95vh;
-    "
-  >
-    <div
-      style="
-        text-align: center;
-        font-family: 'Courier', Courier, serif;
-        font-size: 1em;
-        margin-left: 5%;
-        margin-right: 5%;
-        margin-top: 10%;
-        margin-bottom: 10%;
-      "
-    >
-      <h1>A Fantasian Chronicle</h1>
-      <div id="pageType"></div>
-      <br />
-      <div
-        id="textContainer"
-        style="
-          text-align: justify;
-          margin-left: 25%;
-          margin-right: 25%;
-          margin-top: 5%;
-          margin-bottom: 5%;
-        "
-      ></div>
-      <br />
-      <button
-        id="generateButton"
-        style="
-          font-family: 'Helvetica', Helvetica, sans-serif;
-          font-size: 1em;
-          background-color: #ffe;
-          padding-left: 2%;
-          padding-right: 2%;
-          padding-top: 1%;
-          padding-bottom: 1%;
-        "
-      >
-        Open the book to a random page...
-      </button>
-    </div>
-    <script src="js/tracery.min.js"></script>
-    <script src="js/vendor/jquery-1.11.2.min.js"></script>
-    <script src="main.js"></script>
+  <body>
+    <noscript>
+      <main class="fallback-page">
+        <h1>A Fantasian Chronicle</h1>
+        <p>This manuscript requires JavaScript to bind a deterministic folio seed and render the page.</p>
+      </main>
+    </noscript>
+    <div id="app" aria-live="polite"></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
