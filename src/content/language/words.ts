@@ -1,9 +1,19 @@
 import type { Rng } from "../../generation/rng";
 import type { PhonologyProfile } from "./phonology";
 
-export type WordKind = "person" | "place" | "dynasty" | "ritual" | "divine" | "office" | "inscription";
+export type WordKind =
+  | "person"
+  | "place"
+  | "dynasty"
+  | "ritual"
+  | "divine"
+  | "office"
+  | "inscription";
 
-function weighted<T>(rng: Rng, choices: readonly { value: T; weight: number }[]): T {
+function weighted<T>(
+  rng: Rng,
+  choices: readonly { value: T; weight: number }[],
+): T {
   const total = choices.reduce((sum, choice) => sum + choice.weight, 0);
   let roll = rng.next() * total;
   for (const choice of choices) {
@@ -33,45 +43,84 @@ export function repairWord(raw: string, profile: PhonologyProfile): string {
   return titleCase(word || "Kolem");
 }
 
-export function passesPhonotactics(word: string, profile: PhonologyProfile): boolean {
+export function passesPhonotactics(
+  word: string,
+  profile: PhonologyProfile,
+): boolean {
   if (word.length < 2 || word.length > 18) return false;
   if (!/[aeiou]/i.test(word)) return false;
   if (/null|undefined|nan/i.test(word)) return false;
-  const cluster = new RegExp(`[^aeiou\\-']{${profile.clusterTolerance + 2},}`, "i");
+  const cluster = new RegExp(
+    `[^aeiou\\-']{${profile.clusterTolerance + 2},}`,
+    "i",
+  );
   return !cluster.test(word);
 }
 
-export function makeRoot(rng: Rng, profile: PhonologyProfile, kind: WordKind): string {
+export function makeRoot(
+  rng: Rng,
+  profile: PhonologyProfile,
+  kind: WordKind,
+): string {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const shape = weighted(rng, [
       { value: "omc", weight: 32 },
       { value: "omvmc", weight: 30 },
       { value: "ovc", weight: 18 },
-      { value: "compound", weight: kind === "ritual" || kind === "inscription" ? 20 : 8 },
-      { value: "redup", weight: kind === "divine" || kind === "ritual" ? 10 : 3 },
+      {
+        value: "compound",
+        weight: kind === "ritual" || kind === "inscription" ? 20 : 8,
+      },
+      {
+        value: "redup",
+        weight: kind === "divine" || kind === "ritual" ? 10 : 3,
+      },
     ]);
     const onset = rng.pick(profile.onsets);
     const medial = rng.pick(profile.medials);
     const coda = rng.pick(profile.codas);
     const vowel = rng.pick(profile.vowels);
     const vowel2 = rng.pick(profile.vowels);
-    const joiner = profile.permitsHyphen && rng.chance(0.2) ? "-" : profile.permitsApostrophe && rng.chance(0.12) ? "'" : "";
+    const joiner =
+      profile.permitsHyphen && rng.chance(0.2)
+        ? "-"
+        : profile.permitsApostrophe && rng.chance(0.12)
+          ? "'"
+          : "";
     const raw =
-      shape === "omc" ? `${onset}${medial}${coda}` :
-      shape === "omvmc" ? `${onset}${medial}${vowel2}${rng.pick(profile.medials)}${coda}` :
-      shape === "ovc" ? `${onset}${vowel}${coda}` :
-      shape === "compound" ? `${onset}${medial}${joiner}${rng.pick(profile.onsets)}${rng.pick(profile.codas)}` :
-      `${onset}${vowel}${onset.toLowerCase()}${rng.pick(profile.suffixes)}`;
+      shape === "omc"
+        ? `${onset}${medial}${coda}`
+        : shape === "omvmc"
+          ? `${onset}${medial}${vowel2}${rng.pick(profile.medials)}${coda}`
+          : shape === "ovc"
+            ? `${onset}${vowel}${coda}`
+            : shape === "compound"
+              ? `${onset}${medial}${joiner}${rng.pick(profile.onsets)}${rng.pick(profile.codas)}`
+              : `${onset}${vowel}${onset.toLowerCase()}${rng.pick(profile.suffixes)}`;
     const repaired = repairWord(raw, profile);
     if (passesPhonotactics(repaired, profile)) return repaired;
   }
-  return repairWord(`${rng.pick(profile.onsets)}${rng.pick(profile.vowels)}${rng.pick(profile.codas)}`, profile);
+  return repairWord(
+    `${rng.pick(profile.onsets)}${rng.pick(profile.vowels)}${rng.pick(profile.codas)}`,
+    profile,
+  );
 }
 
-export function deriveAdjective(root: string, profile: PhonologyProfile, rng: Rng): string {
+export function deriveAdjective(
+  root: string,
+  profile: PhonologyProfile,
+  rng: Rng,
+): string {
   return repairWord(`${root}${rng.pick(profile.demonymSuffixes)}`, profile);
 }
 
-export function deriveCollective(root: string, profile: PhonologyProfile, rng: Rng): string {
-  return repairWord(`${root}${rng.pick(["im", "un", "ari", "oth", "et"])}`, profile);
+export function deriveCollective(
+  root: string,
+  profile: PhonologyProfile,
+  rng: Rng,
+): string {
+  return repairWord(
+    `${root}${rng.pick(["im", "un", "ari", "oth", "et"])}`,
+    profile,
+  );
 }

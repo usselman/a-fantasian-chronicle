@@ -1,6 +1,19 @@
 import type { Rng } from "../../generation/rng";
-import type { FolioWorld, PersonEntity, PlaceEntity, RelicEntity } from "../entities/types";
-import { actions, article, architectural, joinList, materials, objects, possessive } from "../lexicon/domains";
+import type {
+  FolioWorld,
+  PersonEntity,
+  PlaceEntity,
+  RelicEntity,
+} from "../entities/types";
+import {
+  actions,
+  article,
+  architectural,
+  joinList,
+  materials,
+  objects,
+  possessive,
+} from "../lexicon/domains";
 
 export interface DiscourseState {
   seen: Set<string>;
@@ -10,24 +23,44 @@ export function createDiscourse(): DiscourseState {
   return { seen: new Set() };
 }
 
-export function personRef(person: PersonEntity, state: DiscourseState, rng: Rng): string {
+export function personRef(
+  person: PersonEntity,
+  state: DiscourseState,
+  rng: Rng,
+): string {
   if (!state.seen.has(person.id)) {
     state.seen.add(person.id);
     return person.displayName;
   }
-  return rng.pick([person.shortName, person.office ? `the ${person.office}` : "that witness", person.epithet ?? person.shortName]);
+  return rng.pick([
+    person.shortName,
+    person.office ? `the ${person.office}` : "that witness",
+    person.epithet ?? person.shortName,
+  ]);
 }
 
-export function placeRef(place: PlaceEntity, state: DiscourseState, rng: Rng): string {
+export function placeRef(
+  place: PlaceEntity,
+  state: DiscourseState,
+  rng: Rng,
+): string {
   if (!state.seen.has(place.id)) {
     state.seen.add(place.id);
     return place.displayName;
   }
-  return rng.pick([place.displayName, `the ${place.kind}`, `the ${place.adjective} place`]);
+  return rng.pick([
+    place.displayName,
+    `the ${place.kind}`,
+    `the ${place.adjective} place`,
+  ]);
 }
 
 export function relicPhrase(relic: RelicEntity, rng: Rng): string {
-  return rng.pick([relic.displayName, `the ${relic.material} ${relic.object}`, article(`${relic.material} ${relic.object}`)]);
+  return rng.pick([
+    relic.displayName,
+    `the ${relic.material} ${relic.object}`,
+    article(`${relic.material} ${relic.object}`),
+  ]);
 }
 
 export function materialObject(rng: Rng, world: FolioWorld): string {
@@ -44,17 +77,35 @@ export function materialObject(rng: Rng, world: FolioWorld): string {
 export function sentence(rng: Rng, clauses: readonly string[]): string {
   const form = rng.pick(["plain", "semicolon", "fronted", "fragment"]);
   const clean = clauses.map((clause) => clause.trim()).filter(Boolean);
-  if (form === "semicolon" && clean.length > 1) return `${clean[0]}; ${clean.slice(1).join(", ")}.`;
-  if (form === "fronted" && clean.length > 1) return `${clean[1][0].toUpperCase()}${clean[1].slice(1)}, ${clean[0]}.`;
+  if (form === "semicolon" && clean.length > 1)
+    return `${clean[0]}; ${clean.slice(1).join(", ")}.`;
+  if (form === "fronted" && clean.length > 1)
+    return `${clean[1][0].toUpperCase()}${clean[1].slice(1)}, ${clean[0]}.`;
   if (form === "fragment") return `${clean.join("; ")}.`;
   return `${clean.join(", and ")}.`;
 }
 
-export function eventClause(rng: Rng, world: FolioWorld, state: DiscourseState): string {
-  const actor = personRef(rng.pick([world.narrator, world.ruler, ...world.scribes]), state, rng);
+export function eventClause(
+  rng: Rng,
+  world: FolioWorld,
+  state: DiscourseState,
+): string {
+  const actor = personRef(
+    rng.pick([world.narrator, world.ruler, ...world.scribes]),
+    state,
+    rng,
+  );
   const action = rng.pick(actions);
-  const object = rng.pick([relicPhrase(rng.pick(world.relics), rng), materialObject(rng, world), world.activeDispute.evidence]);
-  const place = placeRef(rng.pick([world.primaryPlace, ...world.nearbyPlaces]), state, rng);
+  const object = rng.pick([
+    relicPhrase(rng.pick(world.relics), rng),
+    materialObject(rng, world),
+    world.activeDispute.evidence,
+  ]);
+  const place = placeRef(
+    rng.pick([world.primaryPlace, ...world.nearbyPlaces]),
+    state,
+    rng,
+  );
   return `${actor} ${action} ${object} at ${place}`;
 }
 
@@ -73,7 +124,14 @@ export function ritualTerm(rng: Rng, world: FolioWorld): string {
 
 export function colophonText(rng: Rng, world: FolioWorld): string {
   const source = rng.pick(world.manuscripts);
-  const condition = rng.pick(["cold ink", "thin soup", "a cracked reed pen", "salt damp", "a noisy gate", "unpaid lamp oil"]);
+  const condition = rng.pick([
+    "cold ink",
+    "thin soup",
+    "a cracked reed pen",
+    "salt damp",
+    "a noisy gate",
+    "unpaid lamp oil",
+  ]);
   return rng.pick([
     `Compared at ${world.primaryPlace.displayName} against ${source.displayName}; the doubtful line was left standing because ${condition} would not improve it.`,
     `This leaf was finished after the ${rng.pick(architectural)} bell, with ${materialObject(rng, world)} beside the copyist and no agreement on ${world.activeDispute.evidence}.`,

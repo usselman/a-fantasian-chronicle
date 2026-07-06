@@ -26,9 +26,34 @@ export interface PredicateDefinition {
 }
 
 export const predicates: PredicateDefinition[] = [
-  { kind: "translated", transitive: true, families: ["chronicle", "hagiography"], consequenceTags: ["feast", "riot", "inquiry"] },
-  { kind: "copied", transitive: true, families: ["commentary", "epistle"], consequenceTags: ["variant", "correction"] },
-  { kind: "measured", transitive: true, families: ["law", "calendar"], consequenceTags: ["tax", "boundary"] },
-  { kind: "dreamed", transitive: true, families: ["dream", "prophecy"], consequenceTags: ["interpretation", "dissent"] },
-  { kind: "omitted", transitive: true, families: ["genealogy", "lament"], consequenceTags: ["erasure", "dispute"] },
+  {
+    kind: "translated",
+    transitive: true,
+    families: ["chronicle", "hagiography"],
+    consequenceTags: ["feast", "riot", "inquiry"],
+  },
+  {
+    kind: "copied",
+    transitive: true,
+    families: ["commentary", "epistle"],
+    consequenceTags: ["variant", "correction"],
+  },
+  {
+    kind: "measured",
+    transitive: true,
+    families: ["law", "calendar"],
+    consequenceTags: ["tax", "boundary"],
+  },
+  {
+    kind: "dreamed",
+    transitive: true,
+    families: ["dream", "prophecy"],
+    consequenceTags: ["interpretation", "dissent"],
+  },
+  {
+    kind: "omitted",
+    transitive: true,
+    families: ["genealogy", "lament"],
+    consequenceTags: ["erasure", "dispute"],
+  },
 ];

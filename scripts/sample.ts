@@ -60,22 +60,30 @@ for (let i = 0; i < count; i += 1) {
     console.log(`\n${folio.metadata.title} (${folio.metadata.seed})`);
     if (showPlan) console.log(`Plan: ${folio.trace.join(" | ")}`);
     if (showLanguage) {
-      console.log(`Language: ${JSON.stringify({
-        id: folio.world.phonology.id,
-        vowels: folio.world.phonology.vowels,
-        suffixes: folio.world.phonology.suffixes,
-        ritualTerms: folio.world.ritualTerms
-      })}`);
+      console.log(
+        `Language: ${JSON.stringify({
+          id: folio.world.phonology.id,
+          vowels: folio.world.phonology.vowels,
+          suffixes: folio.world.phonology.suffixes,
+          ritualTerms: folio.world.ritualTerms,
+        })}`,
+      );
     }
     if (showWorld) {
-      console.log(`World: ${JSON.stringify({
-        primaryPlace: folio.world.primaryPlace,
-        narrator: folio.world.narrator,
-        ruler: folio.world.ruler,
-        institutions: folio.world.institutions,
-        manuscripts: folio.world.manuscripts,
-        dispute: folio.world.activeDispute
-      }, null, 2)}`);
+      console.log(
+        `World: ${JSON.stringify(
+          {
+            primaryPlace: folio.world.primaryPlace,
+            narrator: folio.world.narrator,
+            ruler: folio.world.ruler,
+            institutions: folio.world.institutions,
+            manuscripts: folio.world.manuscripts,
+            dispute: folio.world.activeDispute,
+          },
+          null,
+          2,
+        )}`,
+      );
     }
     for (const block of folio.blocks) printBlock(block);
     if (folio.annotations.length > 0) {

@@ -84,7 +84,7 @@ export const world = {
     "Red Wool Cloister",
     "Shrine of the Nine Lamps",
     "Shamol Priory",
-    "Carusan Abbey"
+    "Carusan Abbey",
   ],
   traditions: [
     "Lamp-counting school",
@@ -135,7 +135,6 @@ export const world = {
     "Golden Pleterem",
     "Mani the Illuminator",
     "Vamsel son of Varun",
-
   ],
   relics: [
     "bronze censer of Veyr",
@@ -207,7 +206,7 @@ export const world = {
     "copper moss",
     "golden pine",
     "silver birch",
-    "red mahogany"
+    "red mahogany",
   ],
   disputes: [
     "whether eight lamps were present or seven badly trimmed ones",

@@ -10,7 +10,10 @@ export const defaultCoverArt: CoverArtSpec = {
   palette: ["#2a1710", "#5e3b22", "#9d2f27", "#b58a2a", "#263f7c", "#356846"],
 };
 
-export function renderCoverArt(canvas: HTMLCanvasElement, spec: CoverArtSpec): void {
+export function renderCoverArt(
+  canvas: HTMLCanvasElement,
+  spec: CoverArtSpec,
+): void {
   const width = 360;
   const height = 500;
   const scale = 2;
@@ -30,18 +33,39 @@ export function renderCoverArt(canvas: HTMLCanvasElement, spec: CoverArtSpec): v
   drawGlyphBands(ctx, rng, spec, width, height);
 }
 
-function drawWear(ctx: CanvasRenderingContext2D, rng: ReturnType<typeof createRng>, spec: CoverArtSpec, width: number, height: number): void {
+function drawWear(
+  ctx: CanvasRenderingContext2D,
+  rng: ReturnType<typeof createRng>,
+  spec: CoverArtSpec,
+  width: number,
+  height: number,
+): void {
   ctx.globalAlpha = 0.22;
   for (let i = 0; i < 90; i += 1) {
     ctx.fillStyle = rng.pick(spec.palette);
-    ctx.fillRect(rng.int(18, width - 18), rng.int(18, height - 18), rng.int(1, 5), rng.int(1, 11));
+    ctx.fillRect(
+      rng.int(18, width - 18),
+      rng.int(18, height - 18),
+      rng.int(1, 5),
+      rng.int(1, 11),
+    );
   }
   ctx.globalAlpha = 1;
 }
 
-function drawCornerFittings(ctx: CanvasRenderingContext2D, spec: CoverArtSpec, width: number, height: number): void {
+function drawCornerFittings(
+  ctx: CanvasRenderingContext2D,
+  spec: CoverArtSpec,
+  width: number,
+  height: number,
+): void {
   ctx.fillStyle = "#6f5735";
-  for (const [x, y] of [[28, 28], [width - 58, 28], [28, height - 58], [width - 58, height - 58]]) {
+  for (const [x, y] of [
+    [28, 28],
+    [width - 58, 28],
+    [28, height - 58],
+    [width - 58, height - 58],
+  ]) {
     ctx.fillRect(x, y, 30, 8);
     ctx.fillRect(x, y, 8, 30);
     ctx.fillStyle = spec.palette[3];
@@ -50,7 +74,13 @@ function drawCornerFittings(ctx: CanvasRenderingContext2D, spec: CoverArtSpec, w
   }
 }
 
-function drawCentralSeal(ctx: CanvasRenderingContext2D, rng: ReturnType<typeof createRng>, spec: CoverArtSpec, width: number, height: number): void {
+function drawCentralSeal(
+  ctx: CanvasRenderingContext2D,
+  rng: ReturnType<typeof createRng>,
+  spec: CoverArtSpec,
+  width: number,
+  height: number,
+): void {
   ctx.save();
   ctx.translate(width / 2, height * 0.62);
   ctx.strokeStyle = spec.palette[3];
@@ -62,13 +92,23 @@ function drawCentralSeal(ctx: CanvasRenderingContext2D, rng: ReturnType<typeof c
   }
   for (let i = 0; i < 12; i += 1) {
     ctx.rotate(Math.PI / 6);
-    ctx.fillStyle = rng.pick([spec.palette[2], spec.palette[3], spec.palette[4]]);
+    ctx.fillStyle = rng.pick([
+      spec.palette[2],
+      spec.palette[3],
+      spec.palette[4],
+    ]);
     ctx.fillRect(-3, -72, 6, rng.int(12, 24));
   }
   ctx.restore();
 }
 
-function drawGlyphBands(ctx: CanvasRenderingContext2D, rng: ReturnType<typeof createRng>, spec: CoverArtSpec, width: number, height: number): void {
+function drawGlyphBands(
+  ctx: CanvasRenderingContext2D,
+  rng: ReturnType<typeof createRng>,
+  spec: CoverArtSpec,
+  width: number,
+  height: number,
+): void {
   ctx.strokeStyle = spec.palette[3];
   ctx.lineWidth = 2;
   for (const y of [86, height - 94]) {

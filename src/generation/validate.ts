@@ -93,13 +93,17 @@ export function validateSeeds(count: number): ValidationResult {
     totalAnnotations += folio.annotations.length;
     personalNames.add(folio.world.narrator.displayName);
     personalNames.add(folio.world.ruler.displayName);
-    for (const scribe of folio.world.scribes) personalNames.add(scribe.displayName);
+    for (const scribe of folio.world.scribes)
+      personalNames.add(scribe.displayName);
     places.add(folio.world.primaryPlace.displayName);
     for (const place of folio.world.nearbyPlaces) places.add(place.displayName);
-    for (const manuscript of folio.world.manuscripts) manuscripts.add(manuscript.displayName);
-    const variant = folio.trace[0]?.replace("family variant -> ", "") ?? "unknown";
+    for (const manuscript of folio.world.manuscripts)
+      manuscripts.add(manuscript.displayName);
+    const variant =
+      folio.trace[0]?.replace("family variant -> ", "") ?? "unknown";
     familyVariants[folio.metadata.family] ??= {};
-    familyVariants[folio.metadata.family][variant] = (familyVariants[folio.metadata.family][variant] ?? 0) + 1;
+    familyVariants[folio.metadata.family][variant] =
+      (familyVariants[folio.metadata.family][variant] ?? 0) + 1;
     if (folio.blocks.length === 0 || text.trim().length === 0)
       failures.push(`${i}: empty folio`);
     if (/#\w+#|{{|}}|undefined|null|NaN|\[object Object\]/.test(text))
@@ -149,7 +153,8 @@ export function validateSeeds(count: number): ValidationResult {
       .filter((block) => block.type === "paragraph")
       .map((block) => block.text);
     if (paragraphs[0]) firstSentences.add(paragraphs[0].split(/[.!?]/)[0]);
-    for (const paragraph of paragraphs) paragraphCounts.set(paragraph, (paragraphCounts.get(paragraph) ?? 0) + 1);
+    for (const paragraph of paragraphs)
+      paragraphCounts.set(paragraph, (paragraphCounts.get(paragraph) ?? 0) + 1);
     if (new Set(paragraphs).size !== paragraphs.length)
       failures.push(`${i}: repeated exact paragraph`);
     const entityIds = [
@@ -162,18 +167,29 @@ export function validateSeeds(count: number): ValidationResult {
       ...folio.world.manuscripts.map((manuscript) => manuscript.id),
       ...folio.world.relics.map((relic) => relic.id),
     ];
-    if (new Set(entityIds).size !== entityIds.length) failures.push(`${i}: duplicate entity ids`);
+    if (new Set(entityIds).size !== entityIds.length)
+      failures.push(`${i}: duplicate entity ids`);
     for (const name of personalNames) {
       if (name.length > 80) failures.push(`${i}: generated name too long`);
     }
-    for (const root of [folio.world.primaryPlace.root, ...folio.world.nearbyPlaces.map((place) => place.root)]) {
-      if (!passesPhonotactics(root, folio.world.phonology)) failures.push(`${i}: root failed phonotactics ${root}`);
+    for (const root of [
+      folio.world.primaryPlace.root,
+      ...folio.world.nearbyPlaces.map((place) => place.root),
+    ]) {
+      if (!passesPhonotactics(root, folio.world.phonology))
+        failures.push(`${i}: root failed phonotactics ${root}`);
     }
   }
-  const repeatedParagraphs = [...paragraphCounts.entries()].filter(([, repeats]) => repeats > Math.max(2, count * 0.002)).map(([paragraph]) => paragraph);
-  if (repeatedParagraphs.length > Math.max(12, count * 0.05)) failures.push(`global: repeated paragraph count ${repeatedParagraphs.length}`);
+  const repeatedParagraphs = [...paragraphCounts.entries()]
+    .filter(([, repeats]) => repeats > Math.max(2, count * 0.002))
+    .map(([paragraph]) => paragraph);
+  if (repeatedParagraphs.length > Math.max(12, count * 0.05))
+    failures.push(
+      `global: repeated paragraph count ${repeatedParagraphs.length}`,
+    );
   for (const family of families) {
-    if (Object.keys(familyVariants[family] ?? {}).length < 4) failures.push(`global: low variant diversity ${family}`);
+    if (Object.keys(familyVariants[family] ?? {}).length < 4)
+      failures.push(`global: low variant diversity ${family}`);
   }
   const metrics = {
     uniquePersonalNames: personalNames.size,
@@ -186,8 +202,15 @@ export function validateSeeds(count: number): ValidationResult {
     averageAnnotations: totalAnnotations / count,
     repeatedParagraphs: repeatedParagraphs.slice(0, 12),
   };
-  if (metrics.uniquePersonalNames < count * 0.8) failures.push(`global: low personal-name diversity ${metrics.uniquePersonalNames}`);
-  if (metrics.uniquePlaces < count * 0.75) failures.push(`global: low place-name diversity ${metrics.uniquePlaces}`);
-  if (metrics.uniqueManuscripts < count * 0.7) failures.push(`global: low manuscript-title diversity ${metrics.uniqueManuscripts}`);
+  if (metrics.uniquePersonalNames < count * 0.8)
+    failures.push(
+      `global: low personal-name diversity ${metrics.uniquePersonalNames}`,
+    );
+  if (metrics.uniquePlaces < count * 0.75)
+    failures.push(`global: low place-name diversity ${metrics.uniquePlaces}`);
+  if (metrics.uniqueManuscripts < count * 0.7)
+    failures.push(
+      `global: low manuscript-title diversity ${metrics.uniqueManuscripts}`,
+    );
   return { checked: count, failures, metrics };
 }

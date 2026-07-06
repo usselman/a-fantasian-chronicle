@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { families } from "../src/content/canon/world";
-import { createPhonology, makeRoot, passesPhonotactics, repairWord } from "../src/content/language";
+import {
+  createPhonology,
+  makeRoot,
+  passesPhonotactics,
+  repairWord,
+} from "../src/content/language";
 import { createPerson, createPlace } from "../src/content/entities/factories";
 import { createDiscourse, personRef } from "../src/content/grammar/realize";
 import { generateFolio } from "../src/generation/generate";
@@ -111,7 +116,13 @@ describe("generation", () => {
     const rng = createRng("entity-test");
     const profile = createPhonology("entity-test", rng.fork("phonology"));
     const place = createPlace(rng.fork("place"), profile, "place-test");
-    const person = createPerson(rng.fork("person"), profile, "person-test", "scribe", place);
+    const person = createPerson(
+      rng.fork("person"),
+      profile,
+      "person-test",
+      "scribe",
+      place,
+    );
     expect(place.displayName).toContain(place.root);
     expect(person.displayName).toContain(person.givenName);
     const discourse = createDiscourse();
@@ -122,15 +133,21 @@ describe("generation", () => {
   it("keeps world entities stable inside one folio", () => {
     const folio = generateFolio("world-stability", "chronicle");
     expect(folio.metadata.place).toBe(folio.world.primaryPlace.displayName);
-    expect(folio.metadata.manuscript).toBe(folio.world.manuscripts[0].displayName);
+    expect(folio.metadata.manuscript).toBe(
+      folio.world.manuscripts[0].displayName,
+    );
     expect(folio.metadata.narrator).toBe(folio.world.narrator.displayName);
-    expect(folio.world.activeDispute.claimA).not.toEqual(folio.world.activeDispute.claimB);
+    expect(folio.world.activeDispute.claimA).not.toEqual(
+      folio.world.activeDispute.claimB,
+    );
   });
 
   it("keeps unrelated art forks stable for a given seed", () => {
     const a = generateFolio("fork-stability", "hymn");
     const b = generateFolio("fork-stability", "law");
     expect(a.pageArt.backgroundSeed).toBe(b.pageArt.backgroundSeed);
-    expect(a.world.primaryPlace.displayName).toBe(b.world.primaryPlace.displayName);
+    expect(a.world.primaryPlace.displayName).toBe(
+      b.world.primaryPlace.displayName,
+    );
   });
 });

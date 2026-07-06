@@ -1,8 +1,25 @@
 import type { PhonologyProfile } from "../language";
 
-export type PlaceKind = "city" | "monastery" | "shrine" | "harbor" | "ford" | "village" | "fortress" | "necropolis" | "orchard";
-export type InstitutionKind = "archive" | "school" | "covenant" | "cloister" | "court" | "shrine-keepers";
-export type ManuscriptForm = "codex" | "lectionary" | "fragments" | "register" | "palimpsest" | "homiliary" | "chronicle";
+export type PlaceKind =
+  | "city"
+  | "monastery"
+  | "shrine"
+  | "harbor"
+  | "ford"
+  | "village"
+  | "fortress"
+  | "necropolis"
+  | "orchard";
+export type InstitutionKind =
+  "archive" | "school" | "covenant" | "cloister" | "court" | "shrine-keepers";
+export type ManuscriptForm =
+  | "codex"
+  | "lectionary"
+  | "fragments"
+  | "register"
+  | "palimpsest"
+  | "homiliary"
+  | "chronicle";
 
 export interface PersonEntity {
   id: string;

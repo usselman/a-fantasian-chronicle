@@ -1,5 +1,12 @@
 import type { Rng } from "../../generation/rng";
-import { sourceLetters, sourceName1, sourceName2, sourceName3, sourceVowels, uniqueFragments } from "./phonemes";
+import {
+  sourceLetters,
+  sourceName1,
+  sourceName2,
+  sourceName3,
+  sourceVowels,
+  uniqueFragments,
+} from "./phonemes";
 
 export interface PhonologyProfile {
   id: string;
@@ -40,8 +47,16 @@ export function createPhonology(seed: string, rng: Rng): PhonologyProfile {
       { value: 3, weight: 28 },
       { value: 4, weight: 6 },
     ],
-    suffixes: sample(rng, ["el", "eth", "un", "ar", "ai", "os", "um", "ek", "or", "at"], 5),
-    demonymSuffixes: sample(rng, ["i", "ic", "an", "et", "ari", "un", "ite"], 4),
+    suffixes: sample(
+      rng,
+      ["el", "eth", "un", "ar", "ai", "os", "um", "ek", "or", "at"],
+      5,
+    ),
+    demonymSuffixes: sample(
+      rng,
+      ["i", "ic", "an", "et", "ari", "un", "ite"],
+      4,
+    ),
     permitsApostrophe: rng.chance(0.16),
     permitsHyphen: rng.chance(0.22),
     clusterTolerance: rng.int(2, 4),

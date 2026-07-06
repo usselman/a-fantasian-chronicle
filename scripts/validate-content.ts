@@ -11,12 +11,14 @@ if (result.failures.length > 0) {
   process.exit(1);
 }
 console.log(`Validated ${result.checked} seeds with 0 failures`);
-console.log(`Diversity: ${JSON.stringify({
-  uniquePersonalNames: result.metrics.uniquePersonalNames,
-  uniquePlaces: result.metrics.uniquePlaces,
-  uniqueManuscripts: result.metrics.uniqueManuscripts,
-  uniqueFirstSentences: result.metrics.uniqueFirstSentences,
-  uniqueParagraphs: result.metrics.uniqueParagraphs,
-  averageBlocks: Number(result.metrics.averageBlocks.toFixed(2)),
-  averageAnnotations: Number(result.metrics.averageAnnotations.toFixed(2))
-})}`);
+console.log(
+  `Diversity: ${JSON.stringify({
+    uniquePersonalNames: result.metrics.uniquePersonalNames,
+    uniquePlaces: result.metrics.uniquePlaces,
+    uniqueManuscripts: result.metrics.uniqueManuscripts,
+    uniqueFirstSentences: result.metrics.uniqueFirstSentences,
+    uniqueParagraphs: result.metrics.uniqueParagraphs,
+    averageBlocks: Number(result.metrics.averageBlocks.toFixed(2)),
+    averageAnnotations: Number(result.metrics.averageAnnotations.toFixed(2)),
+  })}`,
+);

@@ -28,8 +28,19 @@ export function createContext(
     tradition: folioWorld.institutions[0].displayName,
     narrator: folioWorld.narrator.displayName,
     scribe: scribe.displayName,
-    audience: rng.pick(["novices at the lower gate", "provincial judges", "widows of the road", "kitchen witnesses", "archive readers", `${folioWorld.institutions[1].displayName} petitioners`]),
-    focus: rng.pick([folioWorld.relics[0].displayName, folioWorld.activeDispute.stakes, folioWorld.activeDispute.evidence]),
+    audience: rng.pick([
+      "novices at the lower gate",
+      "provincial judges",
+      "widows of the road",
+      "kitchen witnesses",
+      "archive readers",
+      `${folioWorld.institutions[1].displayName} petitioners`,
+    ]),
+    focus: rng.pick([
+      folioWorld.relics[0].displayName,
+      folioWorld.activeDispute.stakes,
+      folioWorld.activeDispute.evidence,
+    ]),
     condition: manuscript.materialDescription,
     reliability: rng.pick([
       "copied from a hostile witness",
