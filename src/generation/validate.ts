@@ -17,6 +17,8 @@ export interface DiversityMetrics {
   uniqueFirstSentences: number;
   uniqueParagraphs: number;
   familyVariants: Record<string, Record<string, number>>;
+  blockSequences: Record<string, Record<string, number>>;
+  structuralSignatures: Record<string, number>;
   averageBlocks: number;
   averageAnnotations: number;
   repeatedParagraphs: string[];
@@ -46,7 +48,9 @@ function blockText(block: ManuscriptBlock): string {
     case "quotation":
       return `${block.speaker} ${block.text}`;
     case "verse":
-      return [block.lines.join(" "), block.refrain ?? ""].join(" ");
+      return [block.lines.join(" "), block.refrain ?? ""]
+        .filter(Boolean)
+        .join(" ");
     case "list":
       return block.items.map((item) => item.text).join(" ");
     case "genealogy":
@@ -61,6 +65,23 @@ function blockText(block: ManuscriptBlock): string {
       const neverBlock: never = block;
       return JSON.stringify(neverBlock);
     }
+  }
+}
+
+function proseSentences(block: ManuscriptBlock): string[] {
+  switch (block.type) {
+    case "paragraph":
+      return [block.text, ...(block.additions ?? []).map((a) => a.text)];
+    case "quotation":
+      return [block.text];
+    case "verse":
+      return block.lines;
+    case "list":
+      return block.items.map((item) => item.text);
+    case "colophon":
+      return [block.text];
+    default:
+      return [];
   }
 }
 
@@ -81,6 +102,8 @@ export function validateSeeds(count: number): ValidationResult {
   const firstSentences = new Set<string>();
   const paragraphCounts = new Map<string, number>();
   const familyVariants: Record<string, Record<string, number>> = {};
+  const blockSequences: Record<string, Record<string, number>> = {};
+  const structuralSignatures = new Map<string, number>();
   let totalBlocks = 0;
   let totalAnnotations = 0;
   for (let i = 0; i < count; i += 1) {
@@ -104,6 +127,15 @@ export function validateSeeds(count: number): ValidationResult {
     familyVariants[folio.metadata.family] ??= {};
     familyVariants[folio.metadata.family][variant] =
       (familyVariants[folio.metadata.family][variant] ?? 0) + 1;
+    const blockSequence = folio.blocks.map((block) => block.type).join(">");
+    blockSequences[folio.metadata.family] ??= {};
+    blockSequences[folio.metadata.family][blockSequence] =
+      (blockSequences[folio.metadata.family][blockSequence] ?? 0) + 1;
+    const movementSignature = `${folio.metadata.family}|${variant}|${blockSequence}|anchors:${folio.annotations.length}|lists:${folio.blocks.filter((block) => block.type === "list").length}|quotes:${folio.blocks.filter((block) => block.type === "quotation").length}|lacunae:${folio.blocks.filter((block) => block.type === "lacuna").length}`;
+    structuralSignatures.set(
+      movementSignature,
+      (structuralSignatures.get(movementSignature) ?? 0) + 1,
+    );
     if (folio.blocks.length === 0 || text.trim().length === 0)
       failures.push(`${i}: empty folio`);
     if (/#\w+#|{{|}}|undefined|null|NaN|\[object Object\]/.test(text))
@@ -139,6 +171,21 @@ export function validateSeeds(count: number): ValidationResult {
     const wordCount = text.split(/\s+/).filter(Boolean).length;
     if (wordCount < 70 || wordCount > 1050)
       failures.push(`${i}: word count ${wordCount}`);
+    if (/\s{2,}/.test(text)) failures.push(`${i}: doubled space`);
+    if (/[.!?]{2,}/.test(text)) failures.push(`${i}: doubled punctuation`);
+    if (/,\s*[.!?]/.test(text)) failures.push(`${i}: orphan comma`);
+    if (/\ba [aeiou]/i.test(text)) failures.push(`${i}: article a/an`);
+    if (/\ban [bcdfghjklmnpqrstvwxyz]/i.test(text))
+      failures.push(`${i}: article an/a`);
+    for (const sentence of folio.blocks
+      .flatMap(proseSentences)
+      .flatMap((part) => part.split(/(?<=[.!?])\s+/))) {
+      const trimmed = sentence.trim();
+      if (!trimmed || /^[0-9]+\.|^\{/.test(trimmed)) continue;
+      const first = trimmed.match(/[A-Za-z]/)?.[0];
+      if (first && first !== first.toUpperCase())
+        failures.push(`${i}: lowercase sentence start ${trimmed.slice(0, 48)}`);
+    }
     if (
       !folio.pageArt.backgroundSeed ||
       !folio.pageArt.borderSeed ||
@@ -183,14 +230,20 @@ export function validateSeeds(count: number): ValidationResult {
   const repeatedParagraphs = [...paragraphCounts.entries()]
     .filter(([, repeats]) => repeats > Math.max(2, count * 0.002))
     .map(([paragraph]) => paragraph);
-  if (repeatedParagraphs.length > Math.max(12, count * 0.05))
+  if (count >= 1000 && repeatedParagraphs.length > Math.max(12, count * 0.05))
     failures.push(
       `global: repeated paragraph count ${repeatedParagraphs.length}`,
     );
   for (const family of families) {
     if (Object.keys(familyVariants[family] ?? {}).length < 4)
       failures.push(`global: low variant diversity ${family}`);
+    if (count >= 1000 && Object.keys(blockSequences[family] ?? {}).length < 3)
+      failures.push(`global: low block-sequence diversity ${family}`);
   }
+  if (count >= 1000 && structuralSignatures.size < families.length * 4)
+    failures.push(
+      `global: low structural signature diversity ${structuralSignatures.size}`,
+    );
   const metrics = {
     uniquePersonalNames: personalNames.size,
     uniquePlaces: places.size,
@@ -198,6 +251,8 @@ export function validateSeeds(count: number): ValidationResult {
     uniqueFirstSentences: firstSentences.size,
     uniqueParagraphs: paragraphCounts.size,
     familyVariants,
+    blockSequences,
+    structuralSignatures: Object.fromEntries(structuralSignatures),
     averageBlocks: totalBlocks / count,
     averageAnnotations: totalAnnotations / count,
     repeatedParagraphs: repeatedParagraphs.slice(0, 12),

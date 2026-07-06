@@ -52,6 +52,14 @@ const manuscriptForms: ManuscriptForm[] = [
   "chronicle",
 ];
 
+function pluralObject(object: string): string {
+  if (object === "fig knife") return "fig knives";
+  if (object === "tally") return "tallies";
+  if (object.endsWith("s")) return object;
+  if (object.endsWith("y")) return `${object.slice(0, -1)}ies`;
+  return `${object}s`;
+}
+
 export function createPlace(
   rng: Rng,
   profile: PhonologyProfile,
@@ -201,7 +209,7 @@ export function createManuscript(
     `${place.adjective} ${form}`,
     `${root} ${form}`,
     `Leaves from ${institution.displayName}`,
-    `Book of the ${rng.int(3, 12)} ${rng.pick(objects)}s`,
+    `Book of the ${rng.int(3, 12)} ${pluralObject(rng.pick(objects))}`,
   ]);
   return {
     id,

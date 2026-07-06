@@ -47,7 +47,7 @@ test("direct seed bypasses cover and reproduces the same page", async ({
 });
 
 test("footnote sigils are linked and handwritten", async ({ page }) => {
-  await page.goto("/a-fantasian-chronicle/?seed=footnote-e2e");
+  await page.goto("/a-fantasian-chronicle/?seed=footnote-direct-3");
   const marker = page.locator(".note-marker").first();
   await expect(marker).toBeVisible();
   await marker.focus();

@@ -132,10 +132,17 @@ export function colophonText(rng: Rng, world: FolioWorld): string {
     "a noisy gate",
     "unpaid lamp oil",
   ]);
-  return rng.pick([
+  const custody = rng.pick([
+    `The lower margin names ${world.institutions[0].displayName}, but the fold mark belongs to ${world.institutions[1].displayName}.`,
+    `A later owner added no title, only ${world.activeDispute.evidence} and a pressure mark from a dry thumb.`,
+    `The witness was stored with ${world.manuscripts[1].materialDescription}, which explains the dark gutter and not the argument.`,
+    `No reader is asked to trust the copyist beyond the ink that survived, the ruling hand, and the small stain beside the final line.`,
+  ]);
+  const closingMark = `The final hand leaves ${rng.pick(world.motifPalette)} at the edge as witness to the copy.`;
+  return `${rng.pick([
     `Compared at ${world.primaryPlace.displayName} against ${source.displayName}; the doubtful line was left standing because ${condition} would not improve it.`,
     `This leaf was finished after the ${rng.pick(architectural)} bell, with ${materialObject(rng, world)} beside the copyist and no agreement on ${world.activeDispute.evidence}.`,
     `Whoever alters the ${world.activeDispute.kind} should first pay for the ${rng.pick(objects)} and then answer the hand that saw it.`,
     `The exemplar failed near ${possessive(world.scribes[0].shortName)} signature; ${joinList(world.motifPalette)} remained clear.`,
-  ]);
+  ])} ${custody} ${closingMark}`;
 }

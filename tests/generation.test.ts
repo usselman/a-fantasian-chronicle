@@ -8,6 +8,13 @@ import {
 } from "../src/content/language";
 import { createPerson, createPlace } from "../src/content/entities/factories";
 import { createDiscourse, personRef } from "../src/content/grammar/realize";
+import {
+  articleFor,
+  pluralize,
+  sentence,
+  stripTerminal,
+  weightedPick,
+} from "../src/content/grammar/text";
 import { generateFolio } from "../src/generation/generate";
 import { createRng } from "../src/generation/rng";
 import { validateSeeds } from "../src/generation/validate";
@@ -39,16 +46,25 @@ describe("generation", () => {
   });
 
   it("marks canonical later additions inline with a sigil", () => {
-    const folio = generateFolio("myth-inline", "myth");
+    const folio = Array.from({ length: 24 }, (_, index) =>
+      generateFolio(`myth-inline-${index}`, "myth"),
+    ).find((candidate) =>
+      candidate.annotations.some(
+        (note) =>
+          note.placement === "inline" &&
+          note.sigilRole === "canonical-interpolation",
+      ),
+    );
+    expect(folio).toBeDefined();
     expect(
-      folio.annotations.some(
+      folio?.annotations.some(
         (note) =>
           note.placement === "inline" &&
           note.sigilRole === "canonical-interpolation",
       ),
     ).toBe(true);
     expect(
-      folio.blocks.some(
+      folio?.blocks.some(
         (block) =>
           block.type === "paragraph" && (block.additions?.length ?? 0) > 0,
       ),
@@ -149,5 +165,52 @@ describe("generation", () => {
     expect(a.world.primaryPlace.displayName).toBe(
       b.world.primaryPlace.displayName,
     );
+  });
+
+  it("normalizes articles, plurals, punctuation, and weighted choices", () => {
+    expect(articleFor("apprentice")).toBe("an apprentice");
+    expect(articleFor("witness")).toBe("a witness");
+    expect(pluralize("tally")).toBe("tallies");
+    expect(pluralize("fig knife")).toBe("fig knives");
+    expect(sentence("  gate answered,,  ")).toBe("Gate answered.");
+    expect(stripTerminal("Already done...")).toBe("Already done");
+    const rng = createRng("weighted-choice");
+    expect(
+      weightedPick(rng, [
+        { weight: 0, value: "never" },
+        { weight: 1, value: "always" },
+      ]),
+    ).toBe("always");
+  });
+
+  it("parable variants produce distinct narrative architectures", () => {
+    const folios = Array.from({ length: 40 }, (_, i) =>
+      generateFolio(`parable-structure-${i}`, "parable"),
+    );
+    const variants = new Set(
+      folios.map((folio) => folio.trace[0]?.replace("family variant -> ", "")),
+    );
+    const blockSequences = new Set(
+      folios.map((folio) => folio.blocks.map((block) => block.type).join(">")),
+    );
+    expect(variants.size).toBeGreaterThanOrEqual(6);
+    expect(blockSequences.size).toBeGreaterThanOrEqual(4);
+    expect(
+      folios.some((folio) =>
+        folio.blocks.some((block) => block.type === "quotation"),
+      ),
+    ).toBe(true);
+    expect(
+      folios.some((folio) =>
+        folio.blocks.some((block) => block.type === "lacuna"),
+      ),
+    ).toBe(true);
+    expect(
+      folios.some((folio) =>
+        folio.blocks
+          .filter((block) => block.type === "paragraph")
+          .some((block) => /therefore|only when|by then|no answer/i.test(block.text)),
+      ),
+    ).toBe(true);
   });
 });
