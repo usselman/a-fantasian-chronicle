@@ -27,8 +27,8 @@ export function renderCoverArt(
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#21150f";
   ctx.fillRect(0, 0, width, height);
-  drawWear(ctx, rng, spec, width, height);
-  drawCornerFittings(ctx, spec, width, height);
+  //drawWear(ctx, rng, spec, width, height);
+  //drawCornerFittings(ctx, spec, width, height);
   drawCentralSeal(ctx, rng, spec, width, height);
   drawGlyphBands(ctx, rng, spec, width, height);
 }
@@ -68,7 +68,7 @@ function drawCornerFittings(
   ]) {
     ctx.fillRect(x, y, 30, 8);
     ctx.fillRect(x, y, 8, 30);
-    ctx.fillStyle = spec.palette[3];
+    ctx.fillStyle = spec.palette[2];
     ctx.fillRect(x + 12, y + 12, 7, 7);
     ctx.fillStyle = "#6f5735";
   }
@@ -83,8 +83,8 @@ function drawCentralSeal(
 ): void {
   ctx.save();
   ctx.translate(width / 2, height * 0.62);
-  ctx.strokeStyle = spec.palette[3];
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = spec.palette[2];
+  ctx.lineWidth = 1;
   for (let radius = 58; radius >= 28; radius -= 15) {
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
@@ -94,10 +94,10 @@ function drawCentralSeal(
     ctx.rotate(Math.PI / 6);
     ctx.fillStyle = rng.pick([
       spec.palette[2],
-      spec.palette[3],
-      spec.palette[4],
+      spec.palette[2],
+      spec.palette[2],
     ]);
-    ctx.fillRect(-3, -72, 6, rng.int(12, 24));
+    ctx.fillRect(-3, -72, 2, rng.int(12, 36));
   }
   ctx.restore();
 }
@@ -109,8 +109,8 @@ function drawGlyphBands(
   width: number,
   height: number,
 ): void {
-  ctx.strokeStyle = spec.palette[3];
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = spec.palette[2];
+  ctx.lineWidth = 1;
   for (const y of [86, height - 94]) {
     for (let x = 62; x < width - 62; x += 22) {
       ctx.beginPath();

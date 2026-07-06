@@ -209,7 +209,9 @@ describe("generation", () => {
       folios.some((folio) =>
         folio.blocks
           .filter((block) => block.type === "paragraph")
-          .some((block) => /therefore|only when|by then|no answer/i.test(block.text)),
+          .some((block) =>
+            /therefore|only when|by then|no answer/i.test(block.text),
+          ),
       ),
     ).toBe(true);
   });

@@ -26,8 +26,10 @@ export function cleanText(text: string): string {
     .replace(/\bthe the\b/gi, "the")
     .replace(/\ba ([aeiou])/gi, "an $1")
     .replace(/\ban ([bcdfghjklmnpqrstvwxyz])/gi, "a $1")
-    .replace(/([.!?]\s+)([a-z])/g, (_, boundary: string, letter: string) =>
-      `${boundary}${letter.toUpperCase()}`,
+    .replace(
+      /([.!?]\s+)([a-z])/g,
+      (_, boundary: string, letter: string) =>
+        `${boundary}${letter.toUpperCase()}`,
     )
     .trim();
 }

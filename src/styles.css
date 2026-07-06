@@ -117,22 +117,22 @@ a:focus-visible {
   width: min(92vw, 34rem);
   aspect-ratio: 0.72;
   margin: 3vh auto 1rem;
-  color: #d8bf72;
+  color: #b08b1a;
   background:
     linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.05),
+      rgba(159, 7, 7, 0.05),
       transparent 18%,
       transparent 82%,
       rgba(0, 0, 0, 0.28)
     ),
     repeating-linear-gradient(
       45deg,
-      rgba(181, 138, 42, 0.08) 0 2px,
+      rgba(159, 110, 3, 0.08) 0 2px,
       transparent 2px 16px
     ),
     #21150f;
-  border: 12px double #6f5735;
+  border: 12px double #a26e1b;
   box-shadow: 0 22px 70px rgba(0, 0, 0, 0.62);
   overflow: hidden;
 }
@@ -155,12 +155,12 @@ a:focus-visible {
     "Chronicle Cover Printed", "Chronicle Printed Alternate",
     "Chronicle Printed", Georgia, serif;
   font-size: clamp(2.2rem, 7vw, 4.6rem);
-  line-height: 0.95;
+  line-height: 1.25;
   text-align: center;
   letter-spacing: 0;
   text-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.42),
-    0 0 16px rgba(181, 138, 42, 0.28);
+    0 2px 0 rgba(255, 255, 255, 0.42),
+    0 0 16px rgba(239, 168, 13, 0.28);
 }
 
 .cover-glyphs {
@@ -168,8 +168,8 @@ a:focus-visible {
   z-index: 1;
   inset: auto 14% 15% 14%;
   min-height: 1.2rem;
-  border-top: 1px solid rgba(181, 138, 42, 0.45);
-  border-bottom: 1px solid rgba(181, 138, 42, 0.28);
+  border-top: 1px solid rgba(255, 174, 0, 0.45);
+  border-bottom: 1px solid rgba(255, 174, 0, 0.28);
   pointer-events: none;
 }
 
