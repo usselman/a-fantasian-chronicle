@@ -1,10 +1,7 @@
-import { world } from "../canon/world";
-import type {
-  AnnotationEntry,
-  FolioMetadata,
-  ManuscriptBlock,
-  SigilRole,
-} from "../../generation/model";
+import type { FolioWorld } from "../entities/types";
+import { createDiscourse, colophonText, eventClause, materialObject, personRef, placeRef, relicPhrase, ritualTerm, sentence, witnessDispute } from "../grammar/realize";
+import { animalBases, architectural, joinList, plantBases } from "../lexicon/domains";
+import type { AnnotationEntry, FolioMetadata, ManuscriptBlock, SigilRole } from "../../generation/model";
 import type { Rng } from "../../generation/rng";
 
 export interface DocumentPlan {
@@ -13,872 +10,150 @@ export interface DocumentPlan {
   annotations: AnnotationEntry[];
 }
 
-type Writer = (meta: FolioMetadata, rng: Rng) => DocumentPlan;
-const pick = <T>(rng: Rng, xs: readonly T[]) => rng.pick(xs);
-const item = (id: string, text: string, sigilRole: SigilRole) => ({
-  id,
-  text,
-  sigilRole,
-});
-const paragraph = (
-  id: string,
-  text: string,
-  dropcap = false,
-): ManuscriptBlock => ({ id, type: "paragraph", text, dropcap });
-const foot = (
-  id: string,
-  blockId: string,
-  kind: AnnotationEntry["kind"],
-  handId: string,
-  sigilRole: SigilRole,
-  text: string,
-): AnnotationEntry => ({
-  id,
-  targetBlockId: blockId,
-  anchorId: `${id}-anchor`,
-  textualLayer:
-    kind === "dissent"
-      ? "dissent"
-      : kind === "complaint"
-        ? "complaint"
-        : kind === "correction"
-          ? "correction"
-          : "witness",
-  canonicalStatus: "noncanonical",
-  handId,
-  kind,
-  sigilRole,
-  text,
-  placement: "footnote",
-  accessibleDescription: `${kind.replace("-", " ")} note`,
-});
+type Writer = (meta: FolioMetadata, rng: Rng, world: FolioWorld) => DocumentPlan;
+const para = (id: string, text: string, dropcap = false): ManuscriptBlock => ({ id, type: "paragraph", text, dropcap });
+const rubric = (id: string, text: string, sigilRole: SigilRole): ManuscriptBlock => ({ id, type: "rubric", text, sigilRole });
+const item = (id: string, text: string, sigilRole: SigilRole) => ({ id, text, sigilRole });
 
-function withAnchor(
-  block: ManuscriptBlock,
-  anchorId: string,
-  sigilRole: SigilRole,
-): ManuscriptBlock {
-  if (block.type === "paragraph") {
-    return {
-      ...block,
-      anchors: [
-        { id: anchorId, blockId: block.id, label: sigilRole, sigilRole },
-      ],
-    };
-  }
-  if (block.type === "verse") {
-    return {
-      ...block,
-      anchors: [
-        { id: anchorId, blockId: block.id, label: sigilRole, sigilRole },
-      ],
-    };
-  }
-  if (block.type === "genealogy") {
-    return {
-      ...block,
-      anchors: [
-        { id: anchorId, blockId: block.id, label: sigilRole, sigilRole },
-      ],
-    };
+function foot(id: string, blockId: string, kind: AnnotationEntry["kind"], handId: string, sigilRole: SigilRole, text: string): AnnotationEntry {
+  return {
+    id,
+    targetBlockId: blockId,
+    anchorId: `${id}-anchor`,
+    textualLayer: kind === "dissent" ? "dissent" : kind === "correction" ? "correction" : kind === "complaint" ? "complaint" : "witness",
+    canonicalStatus: "noncanonical",
+    handId,
+    kind,
+    sigilRole,
+    text,
+    placement: "footnote",
+    accessibleDescription: `${kind.replace("-", " ")} note`,
+  };
+}
+
+function anchor(block: ManuscriptBlock, id: string, sigilRole: SigilRole): ManuscriptBlock {
+  if (block.type === "paragraph" || block.type === "verse" || block.type === "genealogy") {
+    return { ...block, anchors: [{ id, blockId: block.id, label: sigilRole, sigilRole }] };
   }
   return block;
 }
 
-function acceptedAddition(
-  block: ManuscriptBlock,
-  id: string,
-  text: string,
-): ManuscriptBlock {
-  if (block.type !== "paragraph") return block;
-  return {
-    ...block,
-    additions: [
-      {
-        id,
-        text,
-        annotationId: `${id}-annotation`,
-        sigilRole: "canonical-interpolation",
-      },
-    ],
-  };
+function addition(block: ManuscriptBlock, id: string, text: string): ManuscriptBlock {
+  return block.type === "paragraph" ? { ...block, additions: [{ id, text, annotationId: `${id}-annotation`, sigilRole: "canonical-interpolation" }] } : block;
 }
 
-function commonColophon(m: FolioMetadata): ManuscriptBlock {
-  return {
-    id: "colophon-1",
-    type: "colophon",
-    handId: "hand-original",
-    signature: m.scribe,
-    text: `Compared at ${m.place} against a leaf of ${m.manuscript}; the doubtful debts were left standing until a colder ink could be mixed.`,
-  };
+function colophon(m: FolioMetadata, rng: Rng, world: FolioWorld): ManuscriptBlock {
+  return { id: "colophon-1", type: "colophon", handId: "hand-original", signature: m.scribe, text: colophonText(rng, world) };
 }
+
+function acceptedAnnotation(id: string, blockId: string, text = "The receiving hand admits this clause into the read copy."): AnnotationEntry {
+  return { id, targetBlockId: blockId, textualLayer: "recognized-later", canonicalStatus: "accepted-interpolation", handId: "hand-later", kind: "canonical-addition", sigilRole: "canonical-interpolation", text, placement: "inline", accessibleDescription: "canonical later addition" };
+}
+
+function movement(rng: Rng, world: FolioWorld, label: string): string {
+  const d = createDiscourse();
+  return sentence(rng, [
+    `${label} ${eventClause(rng, world, d)}`,
+    witnessDispute(rng, world),
+    `${materialObject(rng, world)} was set beside ${placeRef(world.primaryPlace, d, rng)}`,
+  ]);
+}
+
+function blocksFromMovements(rng: Rng, world: FolioWorld, ids: string[], opening: string): ManuscriptBlock[] {
+  return ids.map((id, index) => para(id, index === 0 ? opening : movement(rng, world, rng.pick(["Afterward", "Then", "By the next copying", "In the lower witness", "Against this"])), index === 0));
+}
+
+const variants = {
+  chronicle: ["annal entry", "siege sequence", "reign summary", "tax revolt dossier", "relic translation", "succession crisis"],
+  "transmitted-saying": ["long chain", "rival chain", "missing transmitter", "saying first", "household saying"],
+  hymn: ["antiphonal hymn", "litany", "procession hymn", "work song", "funeral hymn"],
+  lament: ["city lament", "personal elegy", "failed harvest", "lost manuscript", "dry cistern"],
+  myth: ["origin of ink", "naming myth", "divine quarrel", "ritual etiology", "drought myth"],
+  prophecy: ["symbolic vision", "conditional oracle", "numbered signs", "animal omen", "claimed fulfillment"],
+  law: ["case law", "compensation table", "oath procedure", "tax remission", "regional statute"],
+  hagiography: ["childhood sign", "journey", "kitchen miracle", "relic dispute", "contested sainthood"],
+  commentary: ["line gloss", "legal reading", "hostile scholion", "school comparison", "manuscript comparison"],
+  epistle: ["rebuke", "request for aid", "travel report", "messenger note", "fragmented closing"],
+  parable: ["two workers", "traveler and host", "judge and widow", "artisan and apprentice", "tax collector"],
+  genealogy: ["linear descent", "branching descent", "regnal succession", "disputed parentage", "adoption record"],
+  bestiary: ["field description", "medical fragment", "omen list", "life cycle", "regional variant"],
+  dream: ["impossible city", "animal transformation", "drowned city", "dead conversation", "dream within dream"],
+  calendar: ["feast list", "agricultural calendar", "omen calendar", "tax dates", "disputed intercalation"],
+} as const;
 
 export const writers: Record<FolioMetadata["family"], Writer> = {
-  chronicle: (m, r) => {
-    const variant = pick(r, [
-      "siege record",
-      "tax revolt",
-      "relic translation",
-      "drought decree",
-    ]);
-    const ruler = pick(r, world.rulers);
-    const blocks = [
-      {
-        id: "rubric-1",
-        type: "rubric",
-        text: `${m.folioNumber} ${m.place}`,
-        sigilRole: "source",
-      },
-      paragraph(
-        "p-1",
-        `In ${m.date}, under ${ruler}, the ${variant} was entered beside the gate accounts of ${m.place}. The military standard crossed the porphyry steps before sunrise, and the clerk of dyed wool set three seals where the road dust had not yet dried.`,
-        true,
-      ),
-      paragraph(
-        "p-2",
-        `The court blamed ${m.focus}; the ${m.tradition} blamed a vow miscounted in the lamp room. Witnesses agree on the cedar smoke, the cracked mosaic by the cistern, and the child who carried onions through the procession. They disagree on whether the banner touched the relic case.`,
-      ),
-      paragraph(
-        "p-3",
-        `A levy of date oil followed, then a remission, then a second levy written smaller. The kitchen brothers kept the first order because it mentioned salt; the archive kept the second because it mentioned obedience.`,
-      ),
-    ] satisfies ManuscriptBlock[];
-    const p2 = withAnchor(
-      blocks[2],
-      "ann-chronicle-1-anchor",
-      "alternate-witness",
-    );
-    return {
-      variant,
-      blocks: [
-        blocks[0],
-        blocks[1],
-        p2,
-        acceptedAddition(
-          blocks[3],
-          "chronicle-add-1",
-          `A received clause adds that ${m.audience} sang while the tax bowls were counted.`,
-        ),
-        commonColophon(m),
-      ],
-      annotations: [
-        foot(
-          "ann-chronicle-1",
-          "p-2",
-          "witness-note",
-          "hand-later",
-          "alternate-witness",
-          `The ${m.region} copy says the banner did touch the case, but only after the oath had ended.`,
-        ),
-        {
-          id: "chronicle-add-1-annotation",
-          targetBlockId: "p-3",
-          textualLayer: "recognized-later",
-          canonicalStatus: "accepted-interpolation",
-          handId: "hand-later",
-          kind: "canonical-addition",
-          sigilRole: "canonical-interpolation",
-          text: "Received insertion in the third hand.",
-          placement: "inline",
-          accessibleDescription: "canonical later addition",
-        },
-      ],
-    };
+  chronicle: (m, rng, world) => {
+    const variant = rng.pick(variants.chronicle);
+    const d = createDiscourse();
+    const opening = `In ${m.date}, under ${personRef(world.ruler, d, rng)}, the ${variant} was entered at ${placeRef(world.primaryPlace, d, rng)} because ${world.activeDispute.stakes}.`;
+    const p2 = anchor(para("p-2", `${witnessDispute(rng, world)}. The public evidence was ${world.activeDispute.evidence}; the private evidence was ${materialObject(rng, world)} hidden under the archive bench.`), "ann-chronicle-1-anchor", "alternate-witness");
+    const p3 = addition(para("p-3", movement(rng, world, "The administrative response says")), "chronicle-add-1", `A received clause adds the ${ritualTerm(rng, world)} payment, though no scribe agrees who paid it.`);
+    return { variant, blocks: [rubric("rubric-1", `${m.folioNumber} ${m.place}`, "source"), para("p-1", opening, true), p2, p3, colophon(m, rng, world)], annotations: [foot("ann-chronicle-1", "p-2", "witness-note", "hand-later", "alternate-witness", `${world.activeDispute.partyB} preserves the opposite order because ${world.activeDispute.stakes}.`), acceptedAnnotation("chronicle-add-1-annotation", "p-3")] };
   },
-  "transmitted-saying": (m, r) => {
-    const chain = [
-      pick(r, world.people),
-      pick(r, world.people),
-      m.narrator,
-      pick(r, world.scribes),
-    ];
-    return {
-      variant: pick(r, [
-        "long chain",
-        "regional wording",
-        "missing transmitter",
-      ]),
-      blocks: [
-        {
-          id: "rubric-1",
-          type: "rubric",
-          text: `Chain beside ${m.place}`,
-          sigilRole: "person",
-        },
-        paragraph(
-          "p-1",
-          `${chain[0]} received from ${chain[1]}, who received from ${chain[2]}, who heard it while ${chain[3]} trimmed lamps for ${m.audience}. One name in the chain is rubbed thin, but the onions in the bowl are carefully numbered.`,
-          true,
-        ),
-        {
-          id: "quote-1",
-          type: "quotation",
-          speaker: m.narrator,
-          text: `Count the cistern chain with the hand that lowered it; a covenant without rope-burn is only court ink.`,
-        },
-        withAnchor(
-          paragraph(
-            "p-2",
-            `In ${m.region} the saying is applied to water rights, but the Purple Archive applies it to seals and witness fees. Both copies end with the same small stain of date syrup.`,
-          ),
-          "ann-saying-1-anchor",
-          "doubtful-reading",
-        ),
-        commonColophon(m),
-      ],
-      annotations: [
-        foot(
-          "ann-saying-1",
-          "p-2",
-          "correction",
-          "hand-editor",
-          "doubtful-reading",
-          "The archive hand marks the lost transmitter as probable, not proven.",
-        ),
-      ],
-    };
+  "transmitted-saying": (m, rng, world) => {
+    const variant = rng.pick(variants["transmitted-saying"]);
+    const chain = [world.scribes[1], world.narrator, world.scribes[2], world.ruler].slice(0, rng.int(3, 4));
+    const chainText = chain.map((p) => p.displayName).join(" received from ");
+    const saying = rng.pick([`Do not count the ${world.motifPalette[0]} before the hand that lowered it.`, `A sealed ${world.relics[0].object} remembers the debt even when the debtor sings.`, `The gate opens twice: once for the witness and once for the witness who forgot the bowl.`]);
+    return { variant, blocks: [rubric("rubric-1", `${variant} beside ${m.place}`, "person"), para("p-1", `${chainText}; the last name is rubbed thin but the ${world.motifPalette[1]} stain remains.`, true), { id: "quote-1", type: "quotation", speaker: world.narrator.displayName, text: saying }, anchor(para("p-2", `${witnessDispute(rng, world)}. In the ${world.primaryPlace.adjective} wording the saying governs ${ritualTerm(rng, world)}; in the archive wording it governs witness fees.`), "ann-saying-1-anchor", "doubtful-reading"), colophon(m, rng, world)], annotations: [foot("ann-saying-1", "p-2", "correction", "hand-editor", "doubtful-reading", `The uncertain transmitter is probably ${world.scribes[3].displayName}, not the ruler.`)] };
   },
-  hymn: (m, r) => ({
-    variant: pick(r, [
-      "procession antiphon",
-      "seasonal refrain",
-      "omitted stanza",
-    ]),
-    blocks: [
-      {
-        id: "rubric-1",
-        type: "rubric",
-        text: `${pick(r, ["dawn", "dust", "harvest"])} antiphon`,
-        sigilRole: "feast",
-      },
-      {
-        id: "verse-1",
-        type: "verse",
-        refrain: `Return the lamp to ${m.place}.`,
-        lines: [
-          `Remember ${m.region}, keeper of the bronze smoke,`,
-          "remember the wool made red for widows,",
-          "remember the cistern mouth under dust.",
-        ],
-      },
-      withAnchor(
-        {
-          id: "verse-2",
-          type: "verse",
-          refrain: `Return the lamp to ${m.place}.`,
-          lines: [
-            `Let ${m.focus} be weighed without shouting,`,
-            "let the cracked mosaic keep its blue,",
-            "let the cold-handed scribe finish one clean line.",
-          ],
-        },
-        "ann-hymn-1-anchor",
-        "correction",
-      ),
-      {
-        id: "verse-3",
-        type: "verse",
-        lines: [
-          "The second choir answers lower,",
-          "the gate hinge answers in iron,",
-          "the road answers with salt.",
-        ],
-      },
-      paragraph(
-        "p-1",
-        "When the procession turns, the soloist lowers the last phrase so the children can carry it. The response is not louder; it is steadier, like oil settling after a hurried hand.",
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-hymn-1",
-        "verse-2",
-        "correction",
-        "hand-later",
-        "correction",
-        "The melody mark was shifted one line down by a later singer.",
-      ),
-    ],
-  }),
-  lament: (m, r) => ({
-    variant: pick(r, ["city lament", "lost manuscript", "failed harvest"]),
-    blocks: [
-      {
-        id: "verse-1",
-        type: "verse",
-        lines: [
-          `The salt road has eaten the sandals of ${m.narrator}.`,
-          `At ${m.place} the hostel bowls are turned down.`,
-          "No one oils the hinge of the north gate.",
-        ],
-      },
-      {
-        id: "lacuna-1",
-        type: "lacuna",
-        sigilRole: "lacuna",
-        reason: "middle lament abraded by damp",
-        estimatedLines: r.int(2, 5),
-      },
-      withAnchor(
-        {
-          id: "verse-2",
-          type: "verse",
-          lines: [
-            `I asked for ${m.focus}; they brought a tax ledger.`,
-            "I asked for water; they showed me the seal.",
-            "The date trees answered with dry leaves.",
-          ],
-        },
-        "ann-lament-1-anchor",
-        "dissent",
-      ),
-      paragraph(
-        "p-1",
-        `By evening the singers had changed the refrain. They no longer named the ruler; they named the empty kitchen and the spoon laid crosswise on the bowl.`,
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-lament-1",
-        "verse-2",
-        "dissent",
-        "hand-dissent",
-        "dissent",
-        "A border reader insists the ledger arrived before the request for water.",
-      ),
-    ],
-  }),
-  myth: (m, r) => ({
-    variant: pick(r, [
-      "origin of ink",
-      "origin of taxation",
-      "naming of a city",
-    ]),
-    blocks: [
-      paragraph(
-        "p-1",
-        `Before the porphyry steps had names, the first lamp was hidden in a date stone and the first oath slept in a clay jar under ${m.place}.`,
-        true,
-      ),
-      paragraph(
-        "p-2",
-        `The jar cracked when ${m.narrator} argued with the salt wind. From the crack came three obligations: feed the traveler, measure the cistern honestly, and never polish a relic case while a widow waits at the gate.`,
-      ),
-      acceptedAddition(
-        paragraph(
-          "p-3",
-          `The myth explains why the kitchen door is opened before the archive door, even in rain. Children repeat the part about the fish; jurists prefer the part about the jar.`,
-        ),
-        "myth-add-1",
-        `The island ending says the fish answered, but the answer was eaten by damp.`,
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      {
-        id: "myth-add-1-annotation",
-        targetBlockId: "p-3",
-        textualLayer: "recognized-later",
-        canonicalStatus: "accepted-interpolation",
-        handId: "hand-later",
-        kind: "canonical-addition",
-        sigilRole: "canonical-interpolation",
-        text: "Island ending accepted into the reading copy.",
-        placement: "inline",
-        accessibleDescription: "canonical later addition",
-      },
-    ],
-  }),
-  prophecy: (m, r) => ({
-    variant: pick(r, [
-      "symbolic action",
-      "failed prophecy",
-      "numbered warning",
-    ]),
-    blocks: [
-      {
-        id: "rubric-1",
-        type: "rubric",
-        text: `${m.place} oracle`,
-        sigilRole: "omen",
-      },
-      paragraph(
-        "p-1",
-        `When the green-throated lizard crossed the court, ${m.narrator} folded a banner into a basin and said the cistern would fill after the king asked a spoon for counsel.`,
-        true,
-      ),
-      {
-        id: "list-1",
-        type: "list",
-        ordered: true,
-        items: [
-          item(
-            "i-1",
-            `Set ${m.focus} beneath untrimmed lamps.`,
-            "prescription",
-          ),
-          item(
-            "i-2",
-            "Give salt to the gate guards before sunrise.",
-            "ritual-action",
-          ),
-          item(
-            "i-3",
-            "Do not trust the ninth seal if it smells of cedar.",
-            "prohibition",
-          ),
-        ],
-      },
-      withAnchor(
-        paragraph(
-          "p-2",
-          `The defenders of the oracle say it was fulfilled in a smaller cistern. The opponents say the spoon was only a spoon, and badly washed.`,
-        ),
-        "ann-prophecy-1-anchor",
-        "dissent",
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-prophecy-1",
-        "p-2",
-        "dissent",
-        "hand-dissent",
-        "dissent",
-        "The dissenting hand preserves the failed date but not the year.",
-      ),
-    ],
-  }),
-  law: (m, r) => ({
-    variant: pick(r, [
-      "water rights",
-      "pilgrim damage",
-      "inheritance clause",
-      "standard left in hostel",
-    ]),
-    blocks: [
-      {
-        id: "rubric-1",
-        type: "rubric",
-        text: `${m.audience}`,
-        sigilRole: "source",
-      },
-      {
-        id: "list-1",
-        type: "list",
-        ordered: true,
-        items: [
-          item(
-            "i-1",
-            `If a pilgrim breaks an oil lamp at ${m.place}, let two measures of date oil be paid unless drought is declared.`,
-            "prescription",
-          ),
-          item(
-            "i-2",
-            `If ${m.focus} is disputed, summon one judge from ${m.region} and one kitchen witness.`,
-            "person",
-          ),
-          item(
-            "i-3",
-            "If a military standard is left in a hostel, no tax may be collected from the bedding until noon.",
-            "prohibition",
-          ),
-          item(
-            "i-4",
-            "If the bedding is already taxed, the collector must eat without salt for one market day.",
-            "correction",
-          ),
-        ],
-      },
-      withAnchor(
-        paragraph(
-          "p-1",
-          `The frontier copy reverses the order of salt and bedding, which has caused more litigation than the broken lamp.`,
-        ),
-        "ann-law-1-anchor",
-        "variant-copy",
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-law-1",
-        "p-1",
-        "variant",
-        "hand-editor",
-        "variant-copy",
-        "Archive examiners keep both orders because each has produced a paid fine.",
-      ),
-    ],
-  }),
-  hagiography: (m, r) => ({
-    variant: pick(r, ["ascetic failure", "kitchen miracle", "relic dispute"]),
-    blocks: [
-      paragraph(
-        "p-1",
-        `${m.narrator} came from ${m.region} with cracked heels, a wool cord, and no talent for singing. In the kitchen of ${m.place}, the servant learned to cut onions without wasting the skins.`,
-        true,
-      ),
-      paragraph(
-        "p-2",
-        `The wonder concerns ${m.focus}. Devotional copies say seven lamps relit themselves; skeptical copies say eight lamps were trimmed badly but at the correct hour.`,
-      ),
-      withAnchor(
-        paragraph(
-          "p-3",
-          `At death the body was laid under the west cistern stair. The feast is kept after the first dust storm, unless the road is closed and the dates have spoiled.`,
-        ),
-        "ann-hagio-1-anchor",
-        "alternate-witness",
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-hagio-1",
-        "p-3",
-        "witness-note",
-        "hand-later",
-        "alternate-witness",
-        "A kitchen witness remembers the onions more firmly than the miracle.",
-      ),
-    ],
-  }),
-  commentary: (m, r) => ({
-    variant: pick(r, ["symbolic reading", "legal reading", "hostile school"]),
-    blocks: [
-      {
-        id: "quote-1",
-        type: "quotation",
-        speaker: "Lemma",
-        text: "The seal was warm though no hand held it.",
-      },
-      paragraph(
-        "p-1",
-        `The ${m.tradition} reads the warmth as lawful witness: not heat of miracle, but pressure of obligation upon ${m.audience}.`,
-        true,
-      ),
-      withAnchor(
-        paragraph(
-          "p-2",
-          `The Ashen readers object that ${m.focus} cannot testify while the gate tax remains unpaid. Their analogy uses a cracked bowl, a widow, and a ledger written in rain.`,
-        ),
-        "ann-commentary-1-anchor",
-        "dissent",
-      ),
-      paragraph(
-        "p-3",
-        `A reconciliation is attempted by counting the seal as a place rather than a person. This satisfies the grammar and offends nearly everyone.`,
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-commentary-1",
-        "p-2",
-        "dissent",
-        "hand-dissent",
-        "dissent",
-        "The hostile school copies the objection twice, perhaps from irritation rather than doctrine.",
-      ),
-    ],
-  }),
-  epistle: (m, r) => ({
-    variant: pick(r, [
-      "travel warning",
-      "authentication note",
-      "personal complaint",
-    ]),
-    blocks: [
-      {
-        id: "rubric-1",
-        type: "rubric",
-        text: `${m.narrator} to ${m.audience}`,
-        sigilRole: "person",
-      },
-      paragraph(
-        "p-1",
-        `Peace from ${m.place}, where the rain has missed us again and the bronze censer smokes through a repaired seam. I send this by the salt road with two dates hidden in the fold.`,
-        true,
-      ),
-      paragraph(
-        "p-2",
-        `Do not let the court hurry the matter of ${m.focus}. Ask for the old ledger, the one with green wax, and read the names aloud before the gate.`,
-      ),
-      withAnchor(
-        paragraph(
-          "p-3",
-          `The messenger is Aruk if his sandal holds; if not, trust the woman with the blue onion basket and no one else.`,
-        ),
-        "ann-epistle-1-anchor",
-        "alternate-witness",
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-epistle-1",
-        "p-3",
-        "witness-note",
-        "hand-editor",
-        "alternate-witness",
-        "Authentication mark agrees with the fold but not the messenger name.",
-      ),
-    ],
-  }),
-  parable: (m, r) => ({
-    variant: pick(r, [
-      "triadic action",
-      "failed interpretation",
-      "legal application",
-    ]),
-    blocks: [
-      paragraph(
-        "p-1",
-        `A judge, a wool-dyer, and a hungry novice argued beside ${m.place} over who owned the shadow of an oil lamp.`,
-        true,
-      ),
-      paragraph(
-        "p-2",
-        `The judge measured the shadow, the dyer stained it purple, and the novice warmed his hands over nothing. Therefore ${m.narrator} said: keep the lamp first, then discuss the shadow.`,
-      ),
-      withAnchor(
-        paragraph(
-          "p-3",
-          `Some apply this to ${m.focus}; others say it concerns the price of wick. The novice refused both interpretations and asked for soup.`,
-        ),
-        "ann-parable-1-anchor",
-        "dissent",
-      ),
-      paragraph(
-        "p-4",
-        `The court version stops there. The hostel version adds that the dyer later sold the purple cloth at a loss, which makes the teaching less elegant and more useful.`,
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-parable-1",
-        "p-3",
-        "dissent",
-        "hand-dissent",
-        "dissent",
-        "The dissent is unusually practical and may be older than the parable.",
-      ),
-    ],
-  }),
-  genealogy: (m, r) => {
-    const names = [
-      m.narrator,
-      pick(r, world.people),
-      pick(r, world.rulers),
-      pick(r, world.people),
-      "the unnamed potter",
-    ];
-    return {
-      variant: pick(r, ["adopted heir", "erased branch", "artisan insertion"]),
-      blocks: [
-        {
-          id: "rubric-1",
-          type: "rubric",
-          text: `${m.region} succession`,
-          sigilRole: "person",
-        },
-        withAnchor(
-          {
-            id: "genealogy-1",
-            type: "genealogy",
-            people: names.map((name, index) => ({
-              name,
-              uncertain: index === 4,
-              title: index === 2 ? "ruler" : undefined,
-            })),
-          },
-          "ann-genealogy-1-anchor",
-          "doubtful-reading",
-        ),
-        paragraph(
-          "p-1",
-          `The ordinal numbers do not agree with the court list. They do agree with the potters' levy, which is why later copies scrape hardest at the last name.`,
-        ),
-        paragraph(
-          "p-2",
-          `A maternal branch enters through the date orchards and leaves through the army rolls. Two witnesses call the branch adopted; one calls it concealed; the kitchen copy merely draws a small bowl beside the disputed heir.`,
-        ),
-        commonColophon(m),
-      ],
-      annotations: [
-        foot(
-          "ann-genealogy-1",
-          "genealogy-1",
-          "correction",
-          "hand-editor",
-          "doubtful-reading",
-          "The scraped branch probably names an adopted heir, not a servant.",
-        ),
-      ],
-    };
+  hymn: (m, rng, world) => {
+    const variant = rng.pick(variants.hymn);
+    const refrain = rng.pick([`Return the ${world.motifPalette[0]} to ${m.place}.`, `Lower the lamp, raise the ${ritualTerm(rng, world)}.`, `Let the gate answer in ${world.motifPalette[1]}.`]);
+    const frame = rng.pick(["Remember", "Lift", "Measure", "Carry"]);
+    return { variant, blocks: [rubric("rubric-1", `${variant} for ${world.institutions[0].displayName}`, "feast"), { id: "verse-1", type: "verse", refrain, lines: [`${frame} ${world.primaryPlace.demonym}, keeper of ${world.motifPalette[0]},`, `${frame.toLowerCase()} the ${materialObject(rng, world)},`, `${frame.toLowerCase()} the witness who could not name the ruler.`] }, anchor({ id: "verse-2", type: "verse", refrain, lines: [`Let ${relicPhrase(world.relics[0], rng)} be weighed without shouting,`, `let ${world.activeDispute.evidence} remain under the cloth,`, `let ${world.scribes[0].shortName} finish one unbroken line.`] }, "ann-hymn-1-anchor", "correction"), para("p-1", `The lower choir changes the last phrase when ${world.activeDispute.stakes}; the melody survives as three small sigils and a smear of ${world.motifPalette[1]}.`), colophon(m, rng, world)], annotations: [foot("ann-hymn-1", "verse-2", "correction", "hand-later", "correction", `The melody sign was shifted after ${world.activeDispute.evidence} became disputed.`)] };
   },
-  bestiary: (m, r) => {
-    const animal = pick(r, world.animals);
-    return {
-      variant: pick(r, ["field note", "medical fragment", "omen list"]),
-      blocks: [
-        paragraph(
-          "p-1",
-          `The ${animal} nests in ${m.place}. Its feet are dusty blue, and it steals lamp wicks only after market bells.`,
-          true,
-        ),
-        {
-          id: "list-1",
-          type: "list",
-          ordered: false,
-          items: [
-            item(
-              "i-1",
-              `${m.region}, especially dry cistern walls.`,
-              "habitat",
-            ),
-            item(
-              "i-2",
-              `Ash mixed with ${pick(r, world.plants)} for sore wrists.`,
-              "medicinal-use",
-            ),
-            item(
-              "i-3",
-              "Unlucky for tax collectors, favorable for kitchen fires.",
-              "omen",
-            ),
-          ],
-        },
-        withAnchor(
-          paragraph(
-            "p-2",
-            `The claim that it can read seals is from a child witness, but the child correctly described the missing tesserae.`,
-          ),
-          "ann-bestiary-1-anchor",
-          "doubtful-reading",
-        ),
-        paragraph(
-          "p-3",
-          `Field readers are told to watch the tail before the mouth. If the tail coils toward the gate, postpone travel; if it coils toward the oven, mend the lamp wicks and ask who left flour near the reliquary.`,
-        ),
-        commonColophon(m),
-      ],
-      annotations: [
-        foot(
-          "ann-bestiary-1",
-          "p-2",
-          "witness-note",
-          "hand-later",
-          "doubtful-reading",
-          "The field hand doubts the seal-reading but not the theft of wicks.",
-        ),
-      ],
-    };
+  lament: (m, rng, world) => {
+    const variant = rng.pick(variants.lament);
+    return { variant, blocks: [{ id: "verse-1", type: "verse", lines: [`O ${m.place}, your ${rng.pick(architectural)} keeps no shadow.`, `I asked for ${relicPhrase(world.relics[0], rng)}; they brought ${materialObject(rng, world)}.`, `I asked who omitted the name; the ledger answered with dust.`] }, { id: "lacuna-1", type: "lacuna", sigilRole: "lacuna", reason: `${variant} abraded by ${world.motifPalette[0]}`, estimatedLines: rng.int(2, 6) }, anchor(para("p-1", `${witnessDispute(rng, world)}. By evening the singers named one household object instead of the ruler, and the object sounded more faithful.`), "ann-lament-1-anchor", "dissent"), colophon(m, rng, world)], annotations: [foot("ann-lament-1", "p-1", "dissent", "hand-dissent", "dissent", `A border reader insists the lament belongs to ${world.nearbyPlaces[0].displayName}, not ${m.place}.`)] };
   },
-  dream: (m, r) => ({
-    variant: pick(r, [
-      "impossible city",
-      "procession dream",
-      "later fulfillment",
-    ]),
-    blocks: [
-      paragraph(
-        "p-1",
-        `${m.narrator} dreamed of ${m.place} built upside down inside a cistern, with porphyry steps descending into a sky of soot.`,
-        true,
-      ),
-      paragraph(
-        "p-2",
-        `A procession walked across the ceiling carrying ${m.focus}. The gates opened inward, then inward again, until every courtyard became a smaller gate.`,
-      ),
-      withAnchor(
-        paragraph(
-          "p-3",
-          `A second voice interpreted the dream as a warning about date baskets. A third voice, written later, says it was fulfilled when the blue door remained shut.`,
-        ),
-        "ann-dream-1-anchor",
-        "variant-copy",
-      ),
-      {
-        id: "lacuna-1",
-        type: "lacuna",
-        sigilRole: "lacuna",
-        reason: "interpretation breaks off after the word spoon",
-        estimatedLines: 2,
-      },
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-dream-1",
-        "p-3",
-        "variant",
-        "hand-later",
-        "variant-copy",
-        "The third voice uses a different ink and knows the later gate tax.",
-      ),
-    ],
-  }),
-  calendar: (m, r) => ({
-    variant: pick(r, [
-      "drought substitution",
-      "court calendar conflict",
-      "kitchen observance",
-    ]),
-    blocks: [
-      { id: "rubric-1", type: "rubric", text: `${m.date}`, sigilRole: "date" },
-      {
-        id: "list-1",
-        type: "list",
-        ordered: true,
-        items: [
-          item(
-            "i-1",
-            `Before sunrise, wash the ${pick(r, world.objects)} and leave the water for travelers.`,
-            "ritual-action",
-          ),
-          item(
-            "i-2",
-            "At noon, eat dates with salt unless the cistern is below the third mark.",
-            "feast",
-          ),
-          item(
-            "i-3",
-            `In ${m.region}, omit the purple cloth when ${m.focus} is named.`,
-            "prohibition",
-          ),
-          item(
-            "i-4",
-            "During drought, substitute blue onion skins for lampwort and do not sing the high response.",
-            "correction",
-          ),
-        ],
-      },
-      withAnchor(
-        paragraph(
-          "p-1",
-          `The monastery kitchen observes this one day late when onions are scarce, and the court pretends not to notice if the tax bowl is full.`,
-        ),
-        "ann-calendar-1-anchor",
-        "variant-copy",
-      ),
-      commonColophon(m),
-    ],
-    annotations: [
-      foot(
-        "ann-calendar-1",
-        "p-1",
-        "variant",
-        "hand-dissent",
-        "variant-copy",
-        "The court copy rejects the onion delay but preserves the tax exception.",
-      ),
-    ],
-  }),
+  myth: (m, rng, world) => {
+    const variant = rng.pick(variants.myth);
+    const being = world.phonology ? `${world.ritualTerms[0][0].toUpperCase()}${world.ritualTerms[0].slice(1)}-Below` : "The Below";
+    const p3 = addition(para("p-3", `This is why ${world.institutions[0].displayName} opens the kitchen door before the archive door, even when the rain has not begun.`), "myth-add-1", `The ${world.nearbyPlaces[1].adjective} ending says ${being} answered from inside a fish.`);
+    return { variant, blocks: [para("p-1", `Before ${m.place} had a name, ${being} hid the first oath in ${materialObject(rng, world)} and traded the first tax for a mouthful of salt.`, true), para("p-2", `The oath cracked when ${personRef(world.narrator, createDiscourse(), rng)} argued with the wind. From the crack came ${joinList([ritualTerm(rng, world), world.activeDispute.evidence, relicPhrase(world.relics[0], rng)])}.`), p3, colophon(m, rng, world)], annotations: [acceptedAnnotation("myth-add-1-annotation", "p-3", `The ${world.nearbyPlaces[1].adjective} ending is accepted in festival copies.`)] };
+  },
+  prophecy: (m, rng, world) => {
+    const variant = rng.pick(variants.prophecy);
+    return { variant, blocks: [rubric("rubric-1", `${variant} of ${m.place}`, "omen"), para("p-1", `When the ${rng.pick(animalBases)} crossed the court backward, ${m.narrator} folded ${materialObject(rng, world)} into a basin and spoke of ${world.activeDispute.stakes}.`, true), { id: "list-1", type: "list", ordered: true, items: [item("i-1", `Set ${relicPhrase(world.relics[0], rng)} beneath untrimmed lamps.`, "prescription"), item("i-2", `Do not trust the witness who names ${world.activeDispute.evidence} twice.`, "prohibition"), item("i-3", `Carry ${ritualTerm(rng, world)} around the ${rng.pick(architectural)} before dawn.`, "ritual-action")] }, anchor(para("p-2", `The defenders say the oracle was fulfilled in miniature; the opponents say the omen was merely hungry.`), "ann-prophecy-1-anchor", "dissent"), colophon(m, rng, world)], annotations: [foot("ann-prophecy-1", "p-2", "dissent", "hand-dissent", "dissent", `The failed date is preserved only in ${world.manuscripts[1].displayName}.`)] };
+  },
+  law: (m, rng, world) => {
+    const variant = rng.pick(variants.law);
+    return { variant, blocks: [rubric("rubric-1", `${variant} for ${m.audience}`, "source"), { id: "list-1", type: "list", ordered: true, items: [item("i-1", `Whoever breaks ${relicPhrase(world.relics[0], rng)} at ${m.place} shall replace it with ${materialObject(rng, world)}.`, "prescription"), item("i-2", `Unless ${world.activeDispute.claimA}, no witness may collect the ${ritualTerm(rng, world)} fee.`, "prohibition"), item("i-3", `If ${world.activeDispute.claimB}, summon ${world.institutions[1].displayName} and a kitchen elder.`, "person"), item("i-4", `The penalty is ${rng.int(2, 9)} bowls, one unlit lamp, and silence until noon.`, "correction")] }, anchor(para("p-1", `The regional copy reverses clauses two and three, which has produced more fines than justice.`), "ann-law-1-anchor", "variant-copy"), colophon(m, rng, world)], annotations: [foot("ann-law-1", "p-1", "variant", "hand-editor", "variant-copy", `${world.institutions[2].displayName} defends the reversal because ${world.activeDispute.stakes}.`)] };
+  },
+  hagiography: (m, rng, world) => {
+    const variant = rng.pick(variants.hagiography);
+    return { variant, blocks: blocksFromMovements(rng, world, ["p-1", "p-2", "p-3"], `${m.narrator} entered ${m.place} carrying ${materialObject(rng, world)} and no gift except a bad singing voice.`).map((block, index) => index === 2 ? anchor(block, "ann-hagio-1-anchor", "alternate-witness") : block).concat([colophon(m, rng, world)]), annotations: [foot("ann-hagio-1", "p-3", "witness-note", "hand-later", "alternate-witness", `The healing is denied in ${world.manuscripts[2].displayName}, but the unpaid lamp oil is not.`)] };
+  },
+  commentary: (m, rng, world) => {
+    const variant = rng.pick(variants.commentary);
+    return { variant, blocks: [{ id: "quote-1", type: "quotation", speaker: "Lemma", text: rng.pick([`The ${world.relics[0].object} was warm though no hand held it.`, `The gate counted what the witness forgot.`, `${world.activeDispute.evidence} stood where the name should be.`]) }, para("p-1", `The ${variant} reads this as a rule about ${ritualTerm(rng, world)}, not a miracle. ${witnessDispute(rng, world)}.`, true), anchor(para("p-2", `A rival school calls the reading clever, which in this manuscript is not praise.`), "ann-commentary-1-anchor", "dissent"), colophon(m, rng, world)], annotations: [foot("ann-commentary-1", "p-2", "dissent", "hand-dissent", "dissent", `${world.institutions[1].displayName} objects with a grammar note and a stain.`)] };
+  },
+  epistle: (m, rng, world) => {
+    const variant = rng.pick(variants.epistle);
+    return { variant, blocks: [rubric("rubric-1", `${world.narrator.shortName} to ${m.audience}`, "person"), para("p-1", `Peace from ${m.place}, where ${materialObject(rng, world)} has delayed the messenger and the rain has not paid its debt.`, true), para("p-2", `Do not let the court hurry ${world.activeDispute.kind}. Ask for ${world.activeDispute.evidence}, then read the names aloud before the ${rng.pick(architectural)}.`), anchor(para("p-3", `The bearer is ${world.scribes[1].displayName} if the sandal holds; otherwise trust the child with ${world.motifPalette[0]} under the sleeve.`), "ann-epistle-1-anchor", "alternate-witness"), colophon(m, rng, world)], annotations: [foot("ann-epistle-1", "p-3", "witness-note", "hand-editor", "alternate-witness", `The fold mark agrees with ${world.scribes[1].shortName}, but the seal names another messenger.`)] };
+  },
+  parable: (m, rng, world) => {
+    const variant = rng.pick(variants.parable);
+    const actors = [rng.pick(["judge", "dyer", "novice", "widow", "tax clerk"]), rng.pick(["host", "apprentice", "lamp keeper", "farmer", "gate child"])];
+    return { variant, blocks: [para("p-1", `A ${actors[0]} and a ${actors[1]} argued beside ${m.place} over who owned the shadow of ${materialObject(rng, world)}.`, true), para("p-2", `One measured the shadow, one priced it, and one warmed empty hands over it. Therefore ${world.narrator.shortName} said: keep the object first, then litigate its darkness.`), anchor(para("p-3", `Some apply this to ${world.activeDispute.stakes}; others say it concerns soup. The poorer interpretation has fed more people.`), "ann-parable-1-anchor", "dissent"), colophon(m, rng, world)], annotations: [foot("ann-parable-1", "p-3", "dissent", "hand-dissent", "dissent", `The dissent may be older because it remembers the price of ${world.motifPalette[1]}.`)] };
+  },
+  genealogy: (m, rng, world) => {
+    const variant = rng.pick(variants.genealogy);
+    const people = [world.ruler, world.narrator, ...world.scribes.slice(0, 3)].map((person, index) => ({ name: person.displayName, title: index === 0 ? "ruler" : person.office, uncertain: index === 4 }));
+    return { variant, blocks: [rubric("rubric-1", `${variant} of ${world.primaryPlace.demonym}`, "person"), anchor({ id: "genealogy-1", type: "genealogy", people }, "ann-genealogy-1-anchor", "doubtful-reading"), para("p-1", `The ordinal numbers agree with ${world.activeDispute.evidence} but not with ${world.manuscripts[1].displayName}. A branch enters through ${world.motifPalette[0]} and leaves by adoption.`), colophon(m, rng, world)], annotations: [foot("ann-genealogy-1", "genealogy-1", "correction", "hand-editor", "doubtful-reading", `The final name is probably a namesake, not a child of itself.`)] };
+  },
+  bestiary: (m, rng, world) => {
+    const variant = rng.pick(variants.bestiary);
+    const creature = `${rng.pick(world.motifPalette)} ${rng.pick(animalBases)}`;
+    return { variant, blocks: [para("p-1", `The ${creature} nests in ${rng.pick(architectural)} cracks near ${m.place}. Its ${rng.pick(["feet", "wings", "horns", "throat"])} carry ${world.motifPalette[0]}, and it steals ${world.relics[0].object}s after the market bell.`, true), { id: "list-1", type: "list", ordered: false, items: [item("i-1", `${world.primaryPlace.demonym} walls and dry ${rng.pick(architectural)}s.`, "habitat"), item("i-2", `${rng.pick(plantBases)} mixed with ash for sore wrists.`, "medicinal-use"), item("i-3", `Favorable when it faces ${world.nearbyPlaces[0].displayName}; unlucky when it faces the tax bowl.`, "omen")] }, anchor(para("p-2", `The claim that it reads seals comes from a child, but the child correctly drew ${world.activeDispute.evidence}.`), "ann-bestiary-1-anchor", "doubtful-reading"), colophon(m, rng, world)], annotations: [foot("ann-bestiary-1", "p-2", "witness-note", "hand-later", "doubtful-reading", `The field hand doubts the reading, not the theft.`)] };
+  },
+  dream: (m, rng, world) => {
+    const variant = rng.pick(variants.dream);
+    return { variant, blocks: [para("p-1", `${m.narrator} dreamed of ${m.place} built inside ${materialObject(rng, world)}, with stairs descending into a sky the color of ${world.motifPalette[0]}.`, true), para("p-2", `A procession crossed the ceiling carrying ${relicPhrase(world.relics[0], rng)}. The gates opened inward, then inward again, until every courtyard became a smaller gate.`), anchor(para("p-3", `One interpreter says the dream concerns ${world.activeDispute.stakes}; another says it concerns the missing ${ritualTerm(rng, world)} syllable.`), "ann-dream-1-anchor", "variant-copy"), { id: "lacuna-1", type: "lacuna", sigilRole: "lacuna", reason: `${variant} interpretation breaks at a spoon mark`, estimatedLines: rng.int(1, 4) }, colophon(m, rng, world)], annotations: [foot("ann-dream-1", "p-3", "variant", "hand-later", "variant-copy", `The later interpretation knows ${world.manuscripts[2].displayName}.`)] };
+  },
+  calendar: (m, rng, world) => {
+    const variant = rng.pick(variants.calendar);
+    return { variant, blocks: [rubric("rubric-1", `${m.date} / ${variant}`, "date"), { id: "list-1", type: "list", ordered: true, items: [item("i-1", `Before sunrise, wash ${materialObject(rng, world)} and leave the water for travelers.`, "ritual-action"), item("i-2", `At noon, eat ${world.motifPalette[0]} with salt unless ${world.activeDispute.claimA}.`, "feast"), item("i-3", `In ${world.primaryPlace.demonym} copies, omit the cloth when ${world.relics[0].displayName} is named.`, "prohibition"), item("i-4", `During drought, substitute ${rng.pick(plantBases)} for ${ritualTerm(rng, world)}.`, "correction")] }, anchor(para("p-1", `${world.institutions[0].displayName} observes this one day late when ${world.activeDispute.evidence} cannot be found.`), "ann-calendar-1-anchor", "variant-copy"), colophon(m, rng, world)], annotations: [foot("ann-calendar-1", "p-1", "variant", "hand-dissent", "variant-copy", `The court copy rejects the delay but keeps the tax exception.`)] };
+  },
 };

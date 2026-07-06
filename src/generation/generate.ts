@@ -36,7 +36,7 @@ export function generateFolio(
 ): GeneratedFolio {
   const rng = createRng(seed);
   const trace: string[] = [];
-  const metadata = createContext(seed, rng, family);
+  const { metadata, world } = createContext(seed, rng, family);
   metadata.title = `${metadata.family.replace("-", " ")} from ${metadata.place}`;
   const hands = createHands(seed, metadata);
   const sigils = createSigilLexicon(`${seed}:${metadata.manuscript}`);
@@ -45,6 +45,7 @@ export function generateFolio(
   const plan = writers[metadata.family](
     metadata,
     rng.fork(`blocks:${metadata.family}`),
+    world,
   );
   const blocks = plan.blocks;
   const art: IllustrationBlock = {
@@ -86,6 +87,7 @@ export function generateFolio(
     });
   return {
     metadata,
+    world,
     blocks,
     annotations,
     hands,

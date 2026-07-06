@@ -15,6 +15,8 @@ export type DocumentFamily =
   | "dream"
   | "calendar";
 
+import type { FolioWorld } from "../content/entities/types";
+
 export interface FolioMetadata {
   seed: string;
   family: DocumentFamily;
@@ -276,6 +278,7 @@ export interface ChaosProfile {
 
 export interface GeneratedFolio {
   metadata: FolioMetadata;
+  world: FolioWorld;
   blocks: ManuscriptBlock[];
   annotations: AnnotationEntry[];
   hands: HandIdentity[];

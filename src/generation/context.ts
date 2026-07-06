@@ -1,4 +1,5 @@
-import { world, families, illustrationFamilies } from "../content/canon/world";
+import { families, illustrationFamilies } from "../content/canon/world";
+import { createFolioWorld } from "../content/world/createWorld";
 import type { DocumentFamily, FolioMetadata } from "./model";
 import type { Rng } from "./rng";
 
@@ -6,36 +7,30 @@ export function createContext(
   seed: string,
   rng: Rng,
   forcedFamily?: DocumentFamily,
-): FolioMetadata {
+): { metadata: FolioMetadata; world: ReturnType<typeof createFolioWorld> } {
   const family = forcedFamily ?? rng.pick(families);
-  const place = rng.chance(0.45)
-    ? rng.pick(world.monasteries)
-    : rng.pick(world.cities);
-  const focus = rng.pick([
-    ...world.relics,
-    ...world.people,
-    ...world.objects,
-    ...world.disputes,
-  ]);
-  return {
+  const folioWorld = createFolioWorld(seed, rng.fork("world"));
+  const manuscript = folioWorld.manuscripts[0];
+  const scribe = folioWorld.scribes[0];
+  const metadata: FolioMetadata = {
     seed,
     family,
-    manuscript: rng.pick(world.manuscripts),
-    era: rng.pick(world.eras),
-    date: `regnal year ${rng.int(2, 41)}, ${rng.pick(["Month of First Dust", "Cistern Week", "Fast of Green Ink", "After the Date Harvest"])}`,
-    region: rng.pick(world.regions),
-    place,
-    tradition: rng.pick(world.traditions),
-    narrator: rng.pick(world.people),
-    scribe: rng.pick(world.scribes),
-    audience: rng.pick(world.audiences),
-    focus,
-    condition: rng.pick([
-      "smoked at the upper edge",
-      "water-blistered near the gutter",
-      "trimmed by a careless binder",
-      "patched with paler vellum",
+    manuscript: manuscript.displayName,
+    era: rng.pick([
+      `Years after the ${folioWorld.primaryPlace.adjective} remission`,
+      `Season of the ${folioWorld.motifPalette[0]} oath`,
+      `After the ${folioWorld.activeDispute.kind}`,
+      `Third recension of ${folioWorld.institutions[0].displayName}`,
     ]),
+    date: `regnal year ${rng.int(2, 41)}, ${rng.pick(["Month of First Dust", "Cistern Week", "Fast of Green Ink", "After the Date Harvest"])}`,
+    region: folioWorld.primaryPlace.demonym,
+    place: folioWorld.primaryPlace.displayName,
+    tradition: folioWorld.institutions[0].displayName,
+    narrator: folioWorld.narrator.displayName,
+    scribe: scribe.displayName,
+    audience: rng.pick(["novices at the lower gate", "provincial judges", "widows of the road", "kitchen witnesses", "archive readers", `${folioWorld.institutions[1].displayName} petitioners`]),
+    focus: rng.pick([folioWorld.relics[0].displayName, folioWorld.activeDispute.stakes, folioWorld.activeDispute.evidence]),
+    condition: manuscript.materialDescription,
     reliability: rng.pick([
       "copied from a hostile witness",
       "approved by two sleepy readers",
@@ -53,4 +48,5 @@ export function createContext(
     title: "",
     folioNumber: `${rng.int(4, 388)}${rng.chance(0.5) ? "r" : "v"}`,
   };
+  return { metadata, world: folioWorld };
 }

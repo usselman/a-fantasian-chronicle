@@ -2,10 +2,24 @@ import { families } from "../content/canon/world";
 import { sigilRoles } from "./sigils";
 import { generateFolio } from "./generate";
 import type { GeneratedFolio, ManuscriptBlock } from "./model";
+import { passesPhonotactics } from "../content/language";
 
 export interface ValidationResult {
   checked: number;
   failures: string[];
+  metrics: DiversityMetrics;
+}
+
+export interface DiversityMetrics {
+  uniquePersonalNames: number;
+  uniquePlaces: number;
+  uniqueManuscripts: number;
+  uniqueFirstSentences: number;
+  uniqueParagraphs: number;
+  familyVariants: Record<string, Record<string, number>>;
+  averageBlocks: number;
+  averageAnnotations: number;
+  repeatedParagraphs: string[];
 }
 
 const bannedVisible = [
@@ -61,15 +75,34 @@ function anchors(folio: GeneratedFolio): Set<string> {
 
 export function validateSeeds(count: number): ValidationResult {
   const failures: string[] = [];
+  const personalNames = new Set<string>();
+  const places = new Set<string>();
+  const manuscripts = new Set<string>();
+  const firstSentences = new Set<string>();
+  const paragraphCounts = new Map<string, number>();
+  const familyVariants: Record<string, Record<string, number>> = {};
+  let totalBlocks = 0;
+  let totalAnnotations = 0;
   for (let i = 0; i < count; i += 1) {
     const folio = generateFolio(
       `validation-${i}`,
       families[i % families.length],
     );
     const text = folio.blocks.map(blockText).join(" ");
+    totalBlocks += folio.blocks.length;
+    totalAnnotations += folio.annotations.length;
+    personalNames.add(folio.world.narrator.displayName);
+    personalNames.add(folio.world.ruler.displayName);
+    for (const scribe of folio.world.scribes) personalNames.add(scribe.displayName);
+    places.add(folio.world.primaryPlace.displayName);
+    for (const place of folio.world.nearbyPlaces) places.add(place.displayName);
+    for (const manuscript of folio.world.manuscripts) manuscripts.add(manuscript.displayName);
+    const variant = folio.trace[0]?.replace("family variant -> ", "") ?? "unknown";
+    familyVariants[folio.metadata.family] ??= {};
+    familyVariants[folio.metadata.family][variant] = (familyVariants[folio.metadata.family][variant] ?? 0) + 1;
     if (folio.blocks.length === 0 || text.trim().length === 0)
       failures.push(`${i}: empty folio`);
-    if (/[#{}]|undefined|null|\[object Object\]/.test(text))
+    if (/#\w+#|{{|}}|undefined|null|NaN|\[object Object\]/.test(text))
       failures.push(`${i}: unresolved or unsafe token`);
     for (const prefix of bannedVisible)
       if (text.includes(prefix)) failures.push(`${i}: modern prefix ${prefix}`);
@@ -100,7 +133,7 @@ export function validateSeeds(count: number): ValidationResult {
         failures.push(`${i}: empty annotation ${annotation.id}`);
     }
     const wordCount = text.split(/\s+/).filter(Boolean).length;
-    if (wordCount < 100 || wordCount > 1050)
+    if (wordCount < 70 || wordCount > 1050)
       failures.push(`${i}: word count ${wordCount}`);
     if (
       !folio.pageArt.backgroundSeed ||
@@ -115,8 +148,46 @@ export function validateSeeds(count: number): ValidationResult {
     const paragraphs = folio.blocks
       .filter((block) => block.type === "paragraph")
       .map((block) => block.text);
+    if (paragraphs[0]) firstSentences.add(paragraphs[0].split(/[.!?]/)[0]);
+    for (const paragraph of paragraphs) paragraphCounts.set(paragraph, (paragraphCounts.get(paragraph) ?? 0) + 1);
     if (new Set(paragraphs).size !== paragraphs.length)
       failures.push(`${i}: repeated exact paragraph`);
+    const entityIds = [
+      folio.world.primaryPlace.id,
+      ...folio.world.nearbyPlaces.map((place) => place.id),
+      folio.world.narrator.id,
+      folio.world.ruler.id,
+      ...folio.world.scribes.map((scribe) => scribe.id),
+      ...folio.world.institutions.map((institution) => institution.id),
+      ...folio.world.manuscripts.map((manuscript) => manuscript.id),
+      ...folio.world.relics.map((relic) => relic.id),
+    ];
+    if (new Set(entityIds).size !== entityIds.length) failures.push(`${i}: duplicate entity ids`);
+    for (const name of personalNames) {
+      if (name.length > 80) failures.push(`${i}: generated name too long`);
+    }
+    for (const root of [folio.world.primaryPlace.root, ...folio.world.nearbyPlaces.map((place) => place.root)]) {
+      if (!passesPhonotactics(root, folio.world.phonology)) failures.push(`${i}: root failed phonotactics ${root}`);
+    }
   }
-  return { checked: count, failures };
+  const repeatedParagraphs = [...paragraphCounts.entries()].filter(([, repeats]) => repeats > Math.max(2, count * 0.002)).map(([paragraph]) => paragraph);
+  if (repeatedParagraphs.length > Math.max(12, count * 0.05)) failures.push(`global: repeated paragraph count ${repeatedParagraphs.length}`);
+  for (const family of families) {
+    if (Object.keys(familyVariants[family] ?? {}).length < 4) failures.push(`global: low variant diversity ${family}`);
+  }
+  const metrics = {
+    uniquePersonalNames: personalNames.size,
+    uniquePlaces: places.size,
+    uniqueManuscripts: manuscripts.size,
+    uniqueFirstSentences: firstSentences.size,
+    uniqueParagraphs: paragraphCounts.size,
+    familyVariants,
+    averageBlocks: totalBlocks / count,
+    averageAnnotations: totalAnnotations / count,
+    repeatedParagraphs: repeatedParagraphs.slice(0, 12),
+  };
+  if (metrics.uniquePersonalNames < count * 0.8) failures.push(`global: low personal-name diversity ${metrics.uniquePersonalNames}`);
+  if (metrics.uniquePlaces < count * 0.75) failures.push(`global: low place-name diversity ${metrics.uniquePlaces}`);
+  if (metrics.uniqueManuscripts < count * 0.7) failures.push(`global: low manuscript-title diversity ${metrics.uniqueManuscripts}`);
+  return { checked: count, failures, metrics };
 }

@@ -1,6 +1,7 @@
 import { families } from "../src/content/canon/world";
 import { generateFolio } from "../src/generation/generate";
 import type { DocumentFamily, ManuscriptBlock } from "../src/generation/model";
+import { validateSeeds } from "../src/generation/validate";
 
 const args = new Map<string, string>();
 for (let i = 2; i < process.argv.length; i += 2)
@@ -9,6 +10,10 @@ const seed = args.get("--seed") ?? "sample-1";
 const count = Number(args.get("--count") ?? "1");
 const family = args.get("--family") as DocumentFamily | undefined;
 const json = args.get("--format") === "json";
+const showWorld = args.has("--show-world");
+const showLanguage = args.has("--show-language");
+const showPlan = args.has("--show-plan");
+const showMetrics = args.has("--show-metrics");
 
 function printBlock(block: ManuscriptBlock): void {
   if (block.type === "paragraph")
@@ -53,6 +58,25 @@ for (let i = 0; i < count; i += 1) {
     console.log(JSON.stringify(folio, null, 2));
   } else {
     console.log(`\n${folio.metadata.title} (${folio.metadata.seed})`);
+    if (showPlan) console.log(`Plan: ${folio.trace.join(" | ")}`);
+    if (showLanguage) {
+      console.log(`Language: ${JSON.stringify({
+        id: folio.world.phonology.id,
+        vowels: folio.world.phonology.vowels,
+        suffixes: folio.world.phonology.suffixes,
+        ritualTerms: folio.world.ritualTerms
+      })}`);
+    }
+    if (showWorld) {
+      console.log(`World: ${JSON.stringify({
+        primaryPlace: folio.world.primaryPlace,
+        narrator: folio.world.narrator,
+        ruler: folio.world.ruler,
+        institutions: folio.world.institutions,
+        manuscripts: folio.world.manuscripts,
+        dispute: folio.world.activeDispute
+      }, null, 2)}`);
+    }
     for (const block of folio.blocks) printBlock(block);
     if (folio.annotations.length > 0) {
       console.log("Annotations:");
@@ -60,4 +84,9 @@ for (let i = 0; i < count; i += 1) {
         console.log(`{${note.sigilRole}} ${note.text}`);
     }
   }
+}
+
+if (showMetrics) {
+  const result = validateSeeds(Math.max(120, count));
+  console.log(`Metrics: ${JSON.stringify(result.metrics, null, 2)}`);
 }

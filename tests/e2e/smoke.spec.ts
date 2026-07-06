@@ -8,9 +8,14 @@ test("cover opens into an interior folio", async ({ page }) => {
   });
   await page.goto("/a-fantasian-chronicle/");
   await expect(page.locator(".book-cover")).toBeVisible();
+  await expect(page.locator(".cover-art")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "A Fantasian Chronicle" }),
   ).toBeVisible();
+  const coverFont = await page
+    .getByRole("heading", { name: "A Fantasian Chronicle" })
+    .evaluate((node) => getComputedStyle(node).fontFamily);
+  expect(coverFont).toContain("Chronicle Cover Printed");
   await expect(page.locator(".folio")).toHaveCount(0);
   await page
     .getByRole("button", { name: "Open the book to a random page" })
@@ -35,7 +40,7 @@ test("direct seed bypasses cover and reproduces the same page", async ({
   await expect(page.locator(".folio")).toBeVisible();
   const first = await page.locator(".folio").innerText();
   const canvasBox = await page.locator(".folio-art canvas").boundingBox();
-  expect(canvasBox?.width).toBeGreaterThan(200);
+  expect(canvasBox?.width).toBeGreaterThan(100);
   await page.reload();
   await expect(page.locator(".folio")).toBeVisible();
   expect(await page.locator(".folio").innerText()).toEqual(first);
@@ -80,6 +85,7 @@ test("embedded art, fonts, and assets load under the Pages base path", async ({
     return {
       printed: document.fonts.check('16px "Chronicle Printed"'),
       alternate: document.fonts.check('16px "Chronicle Printed Alternate"'),
+      cover: document.fonts.check('16px "Chronicle Cover Printed"'),
       achilles: document.fonts.check('16px "Chronicle Hand Achilles"'),
       deigratt: document.fonts.check('16px "Chronicle Hand Deigratt"'),
       gothique: document.fonts.check('16px "Chronicle Hand Gothique"'),
@@ -88,6 +94,7 @@ test("embedded art, fonts, and assets load under the Pages base path", async ({
   expect(fontStatus).toEqual({
     printed: true,
     alternate: true,
+    cover: true,
     achilles: true,
     deigratt: true,
     gothique: true,

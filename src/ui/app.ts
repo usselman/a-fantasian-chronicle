@@ -2,6 +2,7 @@ import { families } from "../content/canon/world";
 import { generateFolio } from "../generation/generate";
 import type { DocumentFamily, GeneratedFolio } from "../generation/model";
 import { newSeed } from "../generation/rng";
+import { defaultCoverArt, renderCoverArt } from "../art/coverArt";
 import { renderFolio } from "../manuscript/render";
 
 interface State {
@@ -57,6 +58,7 @@ export function mountApp(root: HTMLElement): void {
   for (const font of [
     "Chronicle Printed",
     "Chronicle Printed Alternate",
+    "Chronicle Cover Printed",
     "Chronicle Hand Achilles",
     "Chronicle Hand Deigratt",
     "Chronicle Hand Gothique",
@@ -76,15 +78,16 @@ export function mountApp(root: HTMLElement): void {
     const cover = document.createElement("section");
     cover.className = "book-cover";
     cover.setAttribute("aria-label", "Closed book cover");
-    const ornament = document.createElement("div");
-    ornament.className = "cover-ornament";
-    ornament.setAttribute("aria-hidden", "true");
+    const coverCanvas = document.createElement("canvas");
+    coverCanvas.className = "cover-art";
+    coverCanvas.setAttribute("aria-hidden", "true");
+    renderCoverArt(coverCanvas, defaultCoverArt);
     const title = document.createElement("h1");
     title.textContent = "A Fantasian Chronicle";
-    const seal = document.createElement("div");
-    seal.className = "cover-seal";
-    seal.setAttribute("aria-hidden", "true");
-    cover.append(ornament, title, seal);
+    const glyphs = document.createElement("div");
+    glyphs.className = "cover-glyphs";
+    glyphs.setAttribute("aria-hidden", "true");
+    cover.append(coverCanvas, title, glyphs);
     stage.replaceChildren(cover);
   };
 
