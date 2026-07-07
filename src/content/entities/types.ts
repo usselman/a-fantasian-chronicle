@@ -9,9 +9,27 @@ export type PlaceKind =
   | "village"
   | "fortress"
   | "necropolis"
-  | "orchard";
+  | "orchard"
+  | "market"
+  | "watch"
+  | "island"
+  | "pasture"
+  | "bridge"
+  | "hermitage"
+  | "quarry";
 export type InstitutionKind =
-  "archive" | "school" | "covenant" | "cloister" | "court" | "shrine-keepers";
+  | "archive"
+  | "school"
+  | "covenant"
+  | "cloister"
+  | "court"
+  | "shrine-keepers"
+  | "hospital"
+  | "guild"
+  | "tax office"
+  | "widows' house"
+  | "scriptorium"
+  | "procession order";
 export type ManuscriptForm =
   | "codex"
   | "lectionary"
@@ -19,7 +37,24 @@ export type ManuscriptForm =
   | "register"
   | "palimpsest"
   | "homiliary"
-  | "chronicle";
+  | "chronicle"
+  | "roll"
+  | "court book"
+  | "oath book"
+  | "cartulary"
+  | "calendar"
+  | "glossary";
+
+export type ManuscriptWitnessProfile =
+  | "luxury"
+  | "kitchen"
+  | "hostile"
+  | "damaged"
+  | "archive"
+  | "pilgrim"
+  | "court"
+  | "school"
+  | "funerary";
 
 export interface PersonEntity {
   id: string;
@@ -31,6 +66,9 @@ export interface PersonEntity {
   displayName: string;
   shortName: string;
   traits: readonly string[];
+  household?: string;
+  obligation?: string;
+  rememberedFor?: string;
 }
 
 export interface PlaceEntity {
@@ -41,6 +79,11 @@ export interface PlaceEntity {
   demonym: string;
   adjective: string;
   materialMotifs: readonly string[];
+  climate: string;
+  features: readonly string[];
+  legalCustom: string;
+  danger: string;
+  tradeGoods: readonly string[];
 }
 
 export interface InstitutionEntity {
@@ -50,6 +93,9 @@ export interface InstitutionEntity {
   placeId: string;
   doctrineMotifs: readonly string[];
   rivalId?: string;
+  obligation: string;
+  pressure: string;
+  archiveHabit: string;
 }
 
 export interface ManuscriptEntity {
@@ -59,7 +105,10 @@ export interface ManuscriptEntity {
   originPlaceId: string;
   institutionId: string;
   materialDescription: string;
-  witnessProfile: "luxury" | "kitchen" | "hostile" | "damaged" | "archive";
+  witnessProfile: ManuscriptWitnessProfile;
+  exemplarLineage: readonly string[];
+  damageTags: readonly string[];
+  custodyNote: string;
 }
 
 export interface RelicEntity {
@@ -68,6 +117,9 @@ export interface RelicEntity {
   object: string;
   material: string;
   custodianId: string;
+  provenance: string;
+  ritualUse: string;
+  valuation: string;
 }
 
 export interface DisputeEntity {
@@ -79,6 +131,8 @@ export interface DisputeEntity {
   partyB: string;
   evidence: string;
   stakes: string;
+  procedure?: string;
+  pressure?: string;
 }
 
 export interface FolioWorld {

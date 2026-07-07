@@ -1,6 +1,13 @@
 import type { Rng } from "../../generation/rng";
 import { createPhonology } from "../language";
-import { actions, materials, objects } from "../lexicon/domains";
+import {
+  actions,
+  disputeKinds,
+  legalProcedures,
+  materials,
+  objects,
+  socialPressures,
+} from "../lexicon/domains";
 import {
   createInstitution,
   createManuscript,
@@ -18,14 +25,7 @@ function createDispute(
   const place = rng.pick([world.primaryPlace, ...world.nearbyPlaces]);
   const countA = rng.int(3, 9);
   const countB = countA + rng.pick([-2, -1, 1, 2, 3]);
-  const kind = rng.pick([
-    "count disagreement",
-    "agent disagreement",
-    "material disagreement",
-    "ordering disagreement",
-    "legitimacy dispute",
-    "miracle versus mundane explanation",
-  ]);
+  const kind = rng.pick(disputeKinds);
   const partyA = world.institutions[0].displayName;
   const partyB = world.institutions[1].displayName;
   if (kind === "count disagreement") {
@@ -38,6 +38,8 @@ function createDispute(
       partyB,
       evidence: `${relic.displayName} and a stained tally`,
       stakes: "the drought tax changes hands",
+      procedure: rng.pick(legalProcedures),
+      pressure: rng.pick(socialPressures),
     };
   }
   if (kind === "agent disagreement") {
@@ -50,6 +52,8 @@ function createDispute(
       partyB,
       evidence: `a scraped name at ${place.displayName}`,
       stakes: "the feast belongs to another house",
+      procedure: rng.pick(legalProcedures),
+      pressure: rng.pick(socialPressures),
     };
   }
   return {
@@ -61,6 +65,8 @@ function createDispute(
     partyB,
     evidence: `dust from the ${rng.pick(objects)}`,
     stakes: "the ritual cannot be priced",
+    procedure: rng.pick(legalProcedures),
+    pressure: rng.pick(socialPressures),
   };
 }
 
@@ -124,7 +130,12 @@ export function createFolioWorld(seed: string, rng: Rng): FolioWorld {
     traditions: institutions,
     manuscripts,
     relics: institutions.map((institution, index) =>
-      createRelic(rng.fork(`relic:${index}`), `relic-${index}`, institution),
+      createRelic(
+        rng.fork(`relic:${index}`),
+        `relic-${index}`,
+        institution,
+        phonology,
+      ),
     ),
     motifPalette: [
       rng.pick(materials),
