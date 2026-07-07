@@ -304,6 +304,15 @@ a:focus-visible {
 .inline-addition {
   color: var(--purple);
 }
+.layer-commentary {
+  margin: 1rem 0;
+  padding: 0.65rem 0 0.65rem 1rem;
+  border-left: 2px solid rgba(38, 63, 124, 0.45);
+  color: #4c3d72;
+  font-size: 0.94em;
+  font-style: italic;
+  break-inside: avoid;
+}
 .lacuna {
   display: flex;
   align-items: center;

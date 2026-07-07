@@ -59,7 +59,10 @@ function renderParagraph(
   block: Extract<ManuscriptBlock, { type: "paragraph" }>,
   folio: GeneratedFolio,
 ): HTMLElement {
-  const p = el("p", block.dropcap ? "manuscript-p dropcap" : "manuscript-p");
+  const classes = ["manuscript-p"];
+  if (block.dropcap) classes.push("dropcap");
+  if (block.layer) classes.push(`layer-${block.layer}`);
+  const p = el("p", classes.join(" "));
   text(p, block.text);
   for (const addition of block.additions ?? []) {
     const span = el("span", "inline-addition");

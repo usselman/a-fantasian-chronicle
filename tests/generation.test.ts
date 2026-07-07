@@ -8,6 +8,9 @@ import {
 } from "../src/content/language";
 import { createPerson, createPlace } from "../src/content/entities/factories";
 import { createDiscourse, personRef } from "../src/content/grammar/realize";
+import { pickObject, pickParticipant } from "../src/content/scenes/constraints";
+import { createFolioScene } from "../src/content/scenes/createScene";
+import { validateScene } from "../src/content/scenes/validation";
 import {
   articleFor,
   pluralize,
@@ -16,8 +19,16 @@ import {
   weightedPick,
 } from "../src/content/grammar/text";
 import { generateFolio } from "../src/generation/generate";
+import { createContext } from "../src/generation/context";
 import { createRng } from "../src/generation/rng";
 import { validateSeeds } from "../src/generation/validate";
+import type { ManuscriptBlock } from "../src/generation/model";
+
+function isCommentaryParagraph(
+  block: ManuscriptBlock,
+): block is Extract<ManuscriptBlock, { type: "paragraph" }> {
+  return block.type === "paragraph" && block.layer === "commentary";
+}
 
 describe("generation", () => {
   it("is deterministic for prose, hands, sigils, art, borders, and annotations", () => {
@@ -35,9 +46,18 @@ describe("generation", () => {
   });
 
   it("places noncanonical notes in the footnote collection", () => {
-    const folio = generateFolio("notes-seed", "law");
+    const folio = Array.from({ length: 24 }, (_, index) =>
+      generateFolio(`notes-seed-${index}`, "law"),
+    ).find((candidate) =>
+      candidate.annotations.some(
+        (note) =>
+          note.placement === "footnote" &&
+          note.canonicalStatus === "noncanonical",
+      ),
+    );
+    expect(folio).toBeDefined();
     expect(
-      folio.annotations.some(
+      folio?.annotations.some(
         (note) =>
           note.placement === "footnote" &&
           note.canonicalStatus === "noncanonical",
@@ -156,6 +176,113 @@ describe("generation", () => {
     expect(folio.world.activeDispute.claimA).not.toEqual(
       folio.world.activeDispute.claimB,
     );
+  });
+
+  it("creates inspectable scenes with valid semantic references", () => {
+    const folio = generateFolio("scene-integrity", "law");
+    const result = validateScene(folio.scene);
+    expect(result.failures).toEqual([]);
+    expect(folio.scene.premise.summary.length).toBeGreaterThan(40);
+    expect(folio.scene.events.length).toBeGreaterThanOrEqual(2);
+    expect(folio.scene.causalChain.length).toBeGreaterThanOrEqual(1);
+    expect(folio.diagnostics?.scenePremise).toBe(folio.scene.premise.summary);
+  });
+
+  it("keeps chronicles scoped to royal life or heroic battle", () => {
+    for (let i = 0; i < 120; i += 1) {
+      const folio = generateFolio(`chronicle-scope-${i}`, "chronicle");
+      expect(["royal-life", "heroic-battle"]).toContain(
+        folio.scene.premise.chronicleMode,
+      );
+      expect(folio.scene.participants[0].profile.tags).toContain("royal");
+      expect(
+        folio.scene.events.some((event) =>
+          ["accession", "decree", "campaign", "siege", "battle", "burial"].includes(
+            event.type,
+          ),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("selects semantically compatible participants and objects", () => {
+    const folio = generateFolio("compatibility-selection", "hymn");
+    const participant = pickParticipant(createRng("compatibility-p"), folio.scene, {
+      canPerform: "testify",
+    });
+    const object = pickObject(createRng("compatibility-o"), folio.scene, {
+      compatibleWith: "carry",
+      anyTags: ["ritual", "legal"],
+    });
+    expect(participant.profile.capabilities).toContain("testify");
+    expect(object.profile.capabilities).toContain("carry");
+    expect(object.profile.tags.some((tag) => tag === "ritual" || tag === "legal"))
+      .toBe(true);
+  });
+
+  it("keeps scene facts stable when realization forks differ", () => {
+    const seed = "scene-fork-stability";
+    const rngA = createRng(seed);
+    const rngB = createRng(seed);
+    const { world: worldA } = createContext(seed, rngA, "parable");
+    const { world: worldB } = createContext(seed, rngB, "parable");
+    const a = createFolioScene(seed, "parable", rngA, worldA);
+    rngA.fork("realization-only").next();
+    const b = createFolioScene(seed, "parable", rngB, worldB);
+    expect(a.scene.premise).toEqual(b.scene.premise);
+    expect(a.scene.events).toEqual(b.scene.events);
+  });
+
+  it("varies page length from a single canon sentence to fuller commented pages", () => {
+    const folios = Array.from({ length: 180 }, (_, i) =>
+      generateFolio(`length-tier-${i}`, families[i % families.length]),
+    );
+    const tiers = new Set(
+      folios.map((folio) => folio.trace.find((entry) => entry.startsWith("page length -> "))),
+    );
+    expect(tiers.has("page length -> single")).toBe(true);
+    expect(tiers.has("page length -> full")).toBe(true);
+
+    const single = folios.find((folio) =>
+      folio.trace.includes("page length -> single"),
+    );
+    expect(single).toBeDefined();
+    const textBlocks = single!.blocks.filter(
+      (block) => block.type !== "illustration",
+    );
+    expect(textBlocks).toHaveLength(1);
+    expect(textBlocks[0].type).toBe("paragraph");
+    expect(single!.annotations).toHaveLength(0);
+    expect(single!.anomalies).toHaveLength(0);
+
+    const commented = folios.find((folio) =>
+      folio.blocks.some(isCommentaryParagraph),
+    );
+    expect(commented).toBeDefined();
+    const commentary = commented!.blocks.filter(isCommentaryParagraph);
+    expect(commentary.length).toBeGreaterThan(0);
+    for (const block of commentary) expect(block.text).toMatch(/\bcomments:/);
+  });
+
+  it("keeps scribal commentary shorter than primary text and hides scene ids", () => {
+    const folio = generateFolio("commentary-length", "commentary");
+    const primary = folio.blocks
+      .filter((block) => block.type !== "colophon" && block.type !== "illustration")
+      .map((block) => {
+        if (block.type === "paragraph") return block.text;
+        if (block.type === "quotation") return block.text;
+        if (block.type === "verse") return block.lines.join(" ");
+        if (block.type === "list") return block.items.map((item) => item.text).join(" ");
+        return "";
+      })
+      .join(" ");
+    const primaryWords = primary.split(/\s+/).filter(Boolean).length;
+    for (const anomaly of folio.anomalies) {
+      const words = anomaly.description.split(/\s+/).filter(Boolean).length;
+      expect(words).toBeLessThanOrEqual(65);
+      expect(words).toBeLessThan(primaryWords);
+    }
+    expect(primary).not.toMatch(/\b(scene|participant|event|object)-[a-z0-9-]+\b/i);
   });
 
   it("keeps unrelated art forks stable for a given seed", () => {

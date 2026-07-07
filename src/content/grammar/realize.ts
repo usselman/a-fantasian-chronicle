@@ -20,13 +20,34 @@ import {
   scribalPhenomena,
   socialPressures,
 } from "../lexicon/domains";
+import type {
+  SceneEvent,
+  SceneMotif,
+  SceneObject,
+  SceneParticipant,
+} from "../scenes/types";
 
 export interface DiscourseState {
   seen: Set<string>;
+  recentOpenings: string[];
+  recentNouns: string[];
+  recentVerbs: string[];
+  recentStructures: string[];
 }
 
 export function createDiscourse(): DiscourseState {
-  return { seen: new Set() };
+  return {
+    seen: new Set(),
+    recentOpenings: [],
+    recentNouns: [],
+    recentVerbs: [],
+    recentStructures: [],
+  };
+}
+
+function remember(list: string[], value: string): void {
+  list.push(value);
+  if (list.length > 6) list.shift();
 }
 
 export function personRef(
@@ -36,12 +57,84 @@ export function personRef(
 ): string {
   if (!state.seen.has(person.id)) {
     state.seen.add(person.id);
+    remember(state.recentNouns, person.displayName);
     return person.displayName;
   }
   return rng.pick([
     person.shortName,
     person.office ? `the ${person.office}` : "that witness",
     person.epithet ?? person.shortName,
+  ]);
+}
+
+export function sceneParticipantRef(
+  participant: SceneParticipant,
+  state: DiscourseState,
+  rng: Rng,
+): string {
+  if (!state.seen.has(participant.id)) {
+    state.seen.add(participant.id);
+    remember(state.recentNouns, participant.name);
+    return participant.name;
+  }
+  return rng.pick([
+    participant.shortName,
+    participant.title ? `the ${participant.title}` : participant.role,
+    participant.role,
+  ]);
+}
+
+export function sceneObjectRef(
+  object: SceneObject,
+  state: DiscourseState,
+  rng: Rng,
+): string {
+  if (!state.seen.has(object.id)) {
+    state.seen.add(object.id);
+    remember(state.recentNouns, object.baseNoun);
+    return object.name;
+  }
+  return rng.pick([
+    `the ${object.baseNoun}`,
+    `the ${object.condition} ${object.baseNoun}`,
+    object.role,
+  ]);
+}
+
+export function realizeCausation(
+  rng: Rng,
+  cause: SceneEvent,
+  effect: SceneEvent,
+): string {
+  return rng.pick([
+    `Because ${cause.summary}, ${effect.summary}`,
+    `${cause.summary}; from this, ${effect.summary}`,
+    `Once ${cause.summary}, ${effect.summary}`,
+    `${effect.summary}, not by chance but because ${cause.summary}`,
+  ]);
+}
+
+export function realizeTestimony(
+  rng: Rng,
+  witness: SceneParticipant,
+  claim: string,
+): string {
+  return rng.pick([
+    `${witness.name} preserves that ${claim}`,
+    `The ${witness.role} gives the harder reading: ${claim}`,
+    `In the witness column, ${witness.shortName} keeps only this: ${claim}`,
+  ]);
+}
+
+export function realizeMotifTurn(
+  rng: Rng,
+  motif: SceneMotif,
+  object: SceneObject,
+): string {
+  return rng.pick([
+    `${motif.physical} appears first as ${object.name}, then as ${motif.social}, and finally as ${motif.metaphor}`,
+    `The page changes ${motif.physical} into ${motif.social}; the scribe echoes it as ${motif.scribalEcho}`,
+    `${object.name} gives the motif matter, but ${motif.metaphor} gives it judgment`,
   ]);
 }
 
@@ -180,32 +273,27 @@ export function colophonText(rng: Rng, world: FolioWorld): string {
   const source = rng.pick(world.manuscripts);
   const condition = rng.pick([
     "cold ink",
-    "thin soup",
     "a cracked reed pen",
     "salt damp",
-    "a noisy gate",
     "unpaid lamp oil",
     rng.pick(conditions),
     rng.pick(scribalPhenomena),
   ]);
   const custody = rng.pick([
-    `The lower margin names ${world.institutions[0].displayName}, but the fold mark belongs to ${world.institutions[1].displayName}.`,
-    `A later owner added no title, only ${world.activeDispute.evidence} and a pressure mark from a dry thumb.`,
-    `The witness was stored with ${world.manuscripts[1].materialDescription}, which explains the dark gutter and not the argument.`,
-    `No reader is asked to trust the copyist beyond the ink that survived, the ruling hand, and the small stain beside the final line.`,
+    `The lower margin names ${world.institutions[0].displayName}; the fold mark names ${world.institutions[1].displayName}.`,
+    `A later owner added only ${world.activeDispute.evidence}.`,
+    `The witness was stored with ${world.manuscripts[1].materialDescription}.`,
     `${manuscriptWitness(rng, world)}.`,
     `${institutionalPressure(rng, world)}.`,
-    `The relic note says ${rng.pick(world.relics).valuation}, but the account hand counted it as ${rng.pick(measures)}.`,
-    `The place note says ${placeTexture(world.primaryPlace, rng)}.`,
   ]);
   const closingMark = `The final hand leaves ${rng.pick(world.motifPalette)} at the edge as witness to the copy.`;
   return `${rng.pick([
     `Compared at ${world.primaryPlace.displayName} against ${source.displayName}; the doubtful line was left standing because ${condition} would not improve it.`,
-    `This leaf was finished after the ${rng.pick(architectural)} bell, with ${materialObject(rng, world)} beside the copyist and no agreement on ${world.activeDispute.evidence}.`,
+    `This leaf was finished after the ${rng.pick(architectural)} bell, with no agreement on ${world.activeDispute.evidence}.`,
     `Whoever alters the ${world.activeDispute.kind} should first pay for the ${rng.pick(objects)} and then answer the hand that saw it.`,
     `The exemplar failed near ${possessive(world.scribes[0].shortName)} signature; ${joinList(world.motifPalette)} remained clear.`,
     `${source.displayName} was collated under ${condition}; ${source.custodyNote}.`,
     `The copyist accepted ${world.activeDispute.procedure ?? rng.pick(legalProcedures)} but rejected the clean margin as too convenient.`,
-    `Because ${world.activeDispute.pressure ?? rng.pick(socialPressures)}, the final ruling was copied after the kitchen accounts.`,
+    `After ${world.activeDispute.pressure ?? rng.pick(socialPressures)}, the final ruling was copied from the damaged witness.`,
   ])} ${custody} ${closingMark}`;
 }

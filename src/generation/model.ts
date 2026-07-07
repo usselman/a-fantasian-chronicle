@@ -16,6 +16,7 @@ export type DocumentFamily =
   | "calendar";
 
 import type { FolioWorld } from "../content/entities/types";
+import type { FolioScene } from "../content/scenes/types";
 
 export interface FolioMetadata {
   seed: string;
@@ -54,6 +55,7 @@ export type IllustrationFamily =
 
 export type TextualLayer =
   | "original"
+  | "commentary"
   | "recognized-later"
   | "noncanonical-later"
   | "dissent"
@@ -279,6 +281,7 @@ export interface ChaosProfile {
 export interface GeneratedFolio {
   metadata: FolioMetadata;
   world: FolioWorld;
+  scene: FolioScene;
   blocks: ManuscriptBlock[];
   annotations: AnnotationEntry[];
   hands: HandIdentity[];
@@ -288,4 +291,18 @@ export interface GeneratedFolio {
   anomalies: ScribalAnomaly[];
   warnings: string[];
   trace: string[];
+  diagnostics?: GenerationDiagnostics;
+}
+
+export interface GenerationDiagnostics {
+  scenePremise: string;
+  participants: readonly string[];
+  events: readonly string[];
+  causalChain: readonly string[];
+  motifs: readonly string[];
+  contradictions: readonly string[];
+  variant: string;
+  consumedFacts: Record<string, readonly string[]>;
+  annotationEvidence: readonly string[];
+  rejectedCandidates: readonly string[];
 }

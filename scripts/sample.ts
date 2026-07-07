@@ -13,6 +13,7 @@ const json = args.get("--format") === "json";
 const showWorld = args.has("--show-world");
 const showLanguage = args.has("--show-language");
 const showPlan = args.has("--show-plan");
+const showScene = args.has("--show-scene");
 const showMetrics = args.has("--show-metrics");
 
 function printBlock(block: ManuscriptBlock): void {
@@ -79,6 +80,28 @@ for (let i = 0; i < count; i += 1) {
             institutions: folio.world.institutions,
             manuscripts: folio.world.manuscripts,
             dispute: folio.world.activeDispute,
+          },
+          null,
+          2,
+        )}`,
+      );
+    }
+    if (showScene) {
+      console.log(
+        `Scene: ${JSON.stringify(
+          {
+            premise: folio.scene.premise,
+            participants: folio.scene.participants.map((participant) => ({
+              id: participant.id,
+              name: participant.name,
+              role: participant.role,
+              tags: participant.profile.tags,
+            })),
+            events: folio.scene.events,
+            causalChain: folio.scene.causalChain,
+            motifs: folio.scene.motifs,
+            contradictions: folio.scene.contradictions,
+            rejectedCandidates: folio.scene.rejectedCandidates,
           },
           null,
           2,

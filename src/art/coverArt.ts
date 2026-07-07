@@ -27,51 +27,8 @@ export function renderCoverArt(
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#21150f";
   ctx.fillRect(0, 0, width, height);
-  //drawWear(ctx, rng, spec, width, height);
-  //drawCornerFittings(ctx, spec, width, height);
   drawCentralSeal(ctx, rng, spec, width, height);
   drawGlyphBands(ctx, rng, spec, width, height);
-}
-
-function drawWear(
-  ctx: CanvasRenderingContext2D,
-  rng: ReturnType<typeof createRng>,
-  spec: CoverArtSpec,
-  width: number,
-  height: number,
-): void {
-  ctx.globalAlpha = 0.22;
-  for (let i = 0; i < 90; i += 1) {
-    ctx.fillStyle = rng.pick(spec.palette);
-    ctx.fillRect(
-      rng.int(18, width - 18),
-      rng.int(18, height - 18),
-      rng.int(1, 5),
-      rng.int(1, 11),
-    );
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawCornerFittings(
-  ctx: CanvasRenderingContext2D,
-  spec: CoverArtSpec,
-  width: number,
-  height: number,
-): void {
-  ctx.fillStyle = "#6f5735";
-  for (const [x, y] of [
-    [28, 28],
-    [width - 58, 28],
-    [28, height - 58],
-    [width - 58, height - 58],
-  ]) {
-    ctx.fillRect(x, y, 30, 8);
-    ctx.fillRect(x, y, 8, 30);
-    ctx.fillStyle = spec.palette[2];
-    ctx.fillRect(x + 12, y + 12, 7, 7);
-    ctx.fillStyle = "#6f5735";
-  }
 }
 
 function drawCentralSeal(

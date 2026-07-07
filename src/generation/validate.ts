@@ -3,6 +3,7 @@ import { sigilRoles } from "./sigils";
 import { generateFolio } from "./generate";
 import type { GeneratedFolio, ManuscriptBlock } from "./model";
 import { passesPhonotactics } from "../content/language";
+import { validateScene } from "../content/scenes/validation";
 
 export interface ValidationResult {
   checked: number;
@@ -22,6 +23,9 @@ export interface DiversityMetrics {
   averageBlocks: number;
   averageAnnotations: number;
   repeatedParagraphs: string[];
+  primaryWordCountsByFamily: Record<string, number[]>;
+  anomalyWordCounts: number[];
+  unresolvedTokenCount: number;
 }
 
 const bannedVisible = [
@@ -35,6 +39,12 @@ const bannedVisible = [
   "Reliability:",
   "copied by",
 ];
+
+function isCommentaryParagraph(
+  block: ManuscriptBlock,
+): block is Extract<ManuscriptBlock, { type: "paragraph" }> {
+  return block.type === "paragraph" && block.layer === "commentary";
+}
 
 function blockText(block: ManuscriptBlock): string {
   switch (block.type) {
@@ -85,6 +95,25 @@ function proseSentences(block: ManuscriptBlock): string[] {
   }
 }
 
+function primaryText(block: ManuscriptBlock): string {
+  if (block.type === "paragraph" && block.layer === "commentary") return "";
+  if (block.type === "paragraph")
+    return [
+      block.text,
+      ...(block.additions ?? []).map((addition) => addition.text),
+    ].join(" ");
+  if (block.type === "quotation") return block.text;
+  if (block.type === "verse") return [block.lines.join(" "), block.refrain ?? ""].join(" ");
+  if (block.type === "list") return block.items.map((item) => item.text).join(" ");
+  if (block.type === "genealogy")
+    return block.people.map((person) => `${person.name} ${person.title ?? ""}`).join(" ");
+  return "";
+}
+
+function countWords(text: string): number {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
 function anchors(folio: GeneratedFolio): Set<string> {
   const out = new Set<string>();
   for (const block of folio.blocks) {
@@ -104,6 +133,9 @@ export function validateSeeds(count: number): ValidationResult {
   const familyVariants: Record<string, Record<string, number>> = {};
   const blockSequences: Record<string, Record<string, number>> = {};
   const structuralSignatures = new Map<string, number>();
+  const primaryWordCountsByFamily: Record<string, number[]> = {};
+  const anomalyWordCounts: number[] = [];
+  let unresolvedTokenCount = 0;
   let totalBlocks = 0;
   let totalAnnotations = 0;
   for (let i = 0; i < count; i += 1) {
@@ -112,6 +144,35 @@ export function validateSeeds(count: number): ValidationResult {
       families[i % families.length],
     );
     const text = folio.blocks.map(blockText).join(" ");
+    const primaryWords = countWords(folio.blocks.map(primaryText).join(" "));
+    const manuscriptBodyWords = countWords(
+      folio.blocks
+        .filter((block) => block.type !== "colophon" && block.type !== "illustration")
+        .map(blockText)
+        .join(" "),
+    );
+    primaryWordCountsByFamily[folio.metadata.family] ??= [];
+    primaryWordCountsByFamily[folio.metadata.family].push(primaryWords);
+    for (const anomaly of folio.anomalies)
+      anomalyWordCounts.push(countWords(anomaly.description));
+    const sceneResult = validateScene(folio.scene);
+    for (const failure of sceneResult.failures)
+      failures.push(`${i}: scene ${failure}`);
+    if (folio.metadata.family === "chronicle") {
+      if (
+        folio.scene.premise.chronicleMode !== "royal-life" &&
+        folio.scene.premise.chronicleMode !== "heroic-battle"
+      )
+        failures.push(`${i}: chronicle outside royal/battle scope`);
+      if (
+        !folio.scene.events.some((event) =>
+          ["accession", "decree", "campaign", "siege", "battle", "burial"].includes(
+            event.type,
+          ),
+        )
+      )
+        failures.push(`${i}: chronicle lacks consequential royal/military event`);
+    }
     totalBlocks += folio.blocks.length;
     totalAnnotations += folio.annotations.length;
     personalNames.add(folio.world.narrator.displayName);
@@ -138,8 +199,20 @@ export function validateSeeds(count: number): ValidationResult {
     );
     if (folio.blocks.length === 0 || text.trim().length === 0)
       failures.push(`${i}: empty folio`);
-    if (/#\w+#|{{|}}|undefined|null|NaN|\[object Object\]/.test(text))
+    if (/#\w+#|{{|}}|undefined|null|NaN|\[object Object\]/.test(text)) {
+      unresolvedTokenCount += 1;
       failures.push(`${i}: unresolved or unsafe token`);
+    }
+    const internalSceneIds = [
+      folio.scene.id,
+      ...folio.scene.participants.map((item) => item.id),
+      ...folio.scene.events.map((item) => item.id),
+      ...folio.scene.objects.map((item) => item.id),
+      ...folio.scene.claims.map((item) => item.id),
+      ...folio.scene.motifs.map((item) => item.id),
+    ];
+    if (internalSceneIds.some((id) => text.includes(id)))
+      failures.push(`${i}: exposed internal scene id`);
     for (const prefix of bannedVisible)
       if (text.includes(prefix)) failures.push(`${i}: modern prefix ${prefix}`);
     const blockIds = new Set(folio.blocks.map((b) => b.id));
@@ -168,9 +241,22 @@ export function validateSeeds(count: number): ValidationResult {
       if (annotation.text.trim().length === 0)
         failures.push(`${i}: empty annotation ${annotation.id}`);
     }
-    const wordCount = text.split(/\s+/).filter(Boolean).length;
-    if (wordCount < 70 || wordCount > 1050)
-      failures.push(`${i}: word count ${wordCount}`);
+    const totalWords = text.split(/\s+/).filter(Boolean).length;
+    if (totalWords < 1 || totalWords > 1050)
+      failures.push(`${i}: word count ${totalWords}`);
+    const commentaryBlocks = folio.blocks.filter(isCommentaryParagraph);
+    for (const block of commentaryBlocks) {
+      if (!/\bcomments:/.test(block.text))
+        failures.push(`${i}: unattributed commentary block ${block.id}`);
+    }
+    const longestAnomaly = Math.max(
+      0,
+      ...folio.anomalies.map((anomaly) => countWords(anomaly.description)),
+    );
+    if (longestAnomaly > 65)
+      failures.push(`${i}: long scribal anomaly ${longestAnomaly}`);
+    if (manuscriptBodyWords > 0 && longestAnomaly >= manuscriptBodyWords)
+      failures.push(`${i}: scribal anomaly not shorter than manuscript body`);
     if (/\s{2,}/.test(text)) failures.push(`${i}: doubled space`);
     if (/[.!?]{2,}/.test(text)) failures.push(`${i}: doubled punctuation`);
     if (/,\s*[.!?]/.test(text)) failures.push(`${i}: orphan comma`);
@@ -256,6 +342,9 @@ export function validateSeeds(count: number): ValidationResult {
     averageBlocks: totalBlocks / count,
     averageAnnotations: totalAnnotations / count,
     repeatedParagraphs: repeatedParagraphs.slice(0, 12),
+    primaryWordCountsByFamily,
+    anomalyWordCounts,
+    unresolvedTokenCount,
   };
   if (metrics.uniquePersonalNames < count * 0.8)
     failures.push(

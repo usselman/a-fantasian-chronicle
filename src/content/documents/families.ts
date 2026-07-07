@@ -1,9 +1,21 @@
 import type { FolioWorld, PersonEntity } from "../entities/types";
+import type {
+  FolioScene,
+  SceneEvent,
+  SceneObject,
+  SceneParticipant,
+} from "../scenes/types";
+import { pickObject, pickParticipant } from "../scenes/constraints";
 import {
   colophonText,
-  materialObject,
+  createDiscourse,
   relicPhrase,
+  realizeCausation,
+  realizeMotifTurn,
+  realizeTestimony,
   ritualTerm,
+  sceneObjectRef,
+  sceneParticipantRef,
 } from "../grammar/realize";
 import {
   articleFor,
@@ -29,18 +41,24 @@ export interface DocumentPlan {
   variant: string;
   blocks: ManuscriptBlock[];
   annotations: AnnotationEntry[];
+  lengthTier: PageLengthTier;
+  commentaryBlocks: number;
 }
+
+type PageLengthTier = "single" | "brief" | "moderate" | "commented" | "full";
 
 type Writer = (
   meta: FolioMetadata,
   rng: Rng,
   world: FolioWorld,
+  scene: FolioScene,
 ) => DocumentPlan;
 
 interface FamilyContext {
   meta: FolioMetadata;
   rng: Rng;
   world: FolioWorld;
+  scene: FolioScene;
 }
 
 interface Variant<TState = unknown> {
@@ -194,6 +212,303 @@ function colophon(
   };
 }
 
+function sceneParticipant(
+  ctx: FamilyContext,
+  id = ctx.scene.lexicalBindings.keyParticipantId,
+): SceneParticipant {
+  return (
+    ctx.scene.participants.find((participant) => participant.id === id) ??
+    ctx.scene.participants[0]
+  );
+}
+
+function sceneObject(
+  ctx: FamilyContext,
+  id = ctx.scene.lexicalBindings.keyObjectId,
+): SceneObject {
+  return (
+    ctx.scene.objects.find((objectItem) => objectItem.id === id) ??
+    ctx.scene.objects[0]
+  );
+}
+
+function sceneEvent(ctx: FamilyContext, index: number): SceneEvent {
+  return ctx.scene.events[index] ?? ctx.scene.events[0];
+}
+
+function pageLengthTier(ctx: FamilyContext): PageLengthTier {
+  return weightedPick(ctx.rng, [
+    { weight: 10, value: "single" },
+    { weight: 22, value: "brief" },
+    { weight: 32, value: "moderate" },
+    { weight: 24, value: "commented" },
+    { weight: 12, value: "full" },
+  ]);
+}
+
+function firstSentence(text: string): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  const first = clean.split(/(?<=[.!?])\s+/)[0] ?? clean;
+  return sentence(first);
+}
+
+function textFromBlock(block: ManuscriptBlock): string {
+  if (block.type === "paragraph") return block.text;
+  if (block.type === "quotation") return `${block.speaker} said, ${block.text}`;
+  if (block.type === "verse") return block.lines[0] ?? block.refrain ?? "";
+  if (block.type === "list") return block.items[0]?.text ?? "";
+  if (block.type === "rubric") return block.text;
+  if (block.type === "genealogy") {
+    const first = block.people[0];
+    return first
+      ? `${first.name} is remembered${first.title ? ` as ${first.title}` : ""}`
+      : "";
+  }
+  if (block.type === "lacuna") return `The page is damaged where ${block.reason}`;
+  return "";
+}
+
+function singleSentenceBlock(blocks: readonly ManuscriptBlock[]): ManuscriptBlock {
+  const source =
+    blocks.find((block) => block.type !== "colophon" && block.type !== "illustration") ??
+    blocks[0];
+  return {
+    id: "single-sentence-1",
+    type: "paragraph",
+    text: firstSentence(source ? textFromBlock(source) : "The surviving leaf says nothing more"),
+  };
+}
+
+function canonicalBlocks(blocks: readonly ManuscriptBlock[]): ManuscriptBlock[] {
+  return blocks.filter(
+    (block) => block.type !== "colophon" && block.type !== "illustration",
+  );
+}
+
+function colophonBlocks(blocks: readonly ManuscriptBlock[]): ManuscriptBlock[] {
+  return blocks.filter((block) => block.type === "colophon");
+}
+
+function anchorsIn(blocks: readonly ManuscriptBlock[]): Set<string> {
+  const ids = new Set<string>();
+  for (const block of blocks) {
+    if ("anchors" in block)
+      for (const anchorItem of block.anchors ?? []) ids.add(anchorItem.id);
+  }
+  return ids;
+}
+
+function pruneAnnotations(
+  annotations: readonly AnnotationEntry[],
+  blocks: readonly ManuscriptBlock[],
+): AnnotationEntry[] {
+  const blockIds = new Set(blocks.map((block) => block.id));
+  const anchorIds = anchorsIn(blocks);
+  return annotations.filter((annotation) => {
+    if (annotation.targetBlockId && !blockIds.has(annotation.targetBlockId))
+      return false;
+    if (annotation.placement === "footnote")
+      return annotation.anchorId ? anchorIds.has(annotation.anchorId) : false;
+    return true;
+  });
+}
+
+function sceneDevelopmentBlocks(
+  ctx: FamilyContext,
+  variantId: string,
+): ManuscriptBlock[] {
+  const protagonist = sceneParticipant(ctx);
+  const witness = pickParticipant(ctx.rng, ctx.scene, {
+    canPerform: "testify",
+    excludeIds: [protagonist.id],
+  });
+  const objectItem = pickObject(ctx.rng, ctx.scene, {
+    compatibleWith: "carry",
+    anyTags: ["ritual", "legal", "resource"],
+  });
+  const firstEvent = sceneEvent(ctx, 0);
+  const secondEvent = sceneEvent(ctx, 1);
+  const motif = ctx.scene.motifs[0];
+  const contradiction = ctx.scene.contradictions[0];
+  const revelation = ctx.scene.availableRevelations[0];
+  const discourse = createDiscourse();
+  const protagonistRef = sceneParticipantRef(protagonist, discourse, ctx.rng);
+  const objectRef = sceneObjectRef(objectItem, discourse, ctx.rng);
+  const commonBlocks: ManuscriptBlock[] = [
+    para(
+      "scene-p-1",
+      `${ctx.scene.premise.summary}. ${protagonistRef} sought to ${protagonist.politicalObjective ?? "settle the matter"}, but ${ctx.scene.tensions[0].description}`,
+    ),
+    para(
+      "scene-p-2",
+      `${realizeCausation(ctx.rng, firstEvent, secondEvent)}; ${objectRef} carried ${objectItem.condition} and came ${objectItem.origin}`,
+    ),
+    para(
+      "scene-p-3",
+      `${realizeMotifTurn(ctx.rng, motif, objectItem)}. ${realizeTestimony(ctx.rng, witness, contradiction.description)}`,
+    ),
+    para(
+      "scene-p-4",
+      `${ctx.scene.customs[0].description} is the custom named on the page; its violation is ${ctx.scene.customs[0].violation}. The surviving witness does not explain this fully, but ${revelation.summary}`,
+    ),
+  ];
+  if (ctx.scene.family === "hymn") {
+    return [
+      verse(
+        "scene-verse-1",
+        [
+          `Praise for ${protagonist.shortName}, whose ${protagonist.publicVirtue ?? "name"} is tested by ${ctx.scene.premise.stakes}`,
+          `Praise through ${motif.physical}, through ${ctx.scene.sensoryPalette.sounds[0]}, through ${objectItem.name}`,
+          `Answer the matter of ${ctx.scene.emotionalArc.pressure}`,
+        ],
+        ctx.scene.lexicalBindings.refrain,
+      ),
+      commonBlocks[2],
+      commonBlocks[3],
+    ];
+  }
+  if (ctx.scene.family === "law" || ctx.scene.family === "calendar") {
+    return [
+      commonBlocks[0],
+      {
+        id: "scene-list-1",
+        type: "list",
+        ordered: true,
+        items: [
+          item("scene-i-1", ctx.scene.customs[0].description, "prescription"),
+          item("scene-i-2", ctx.scene.customs[0].violation, "prohibition"),
+          item("scene-i-3", ctx.scene.lexicalBindings.legalFormula ?? revelation.summary, "source"),
+        ],
+      },
+      commonBlocks[2],
+      commonBlocks[3],
+    ];
+  }
+  if (ctx.scene.family === "chronicle") {
+    return [
+      commonBlocks[0],
+      commonBlocks[1],
+      para(
+        "scene-p-3",
+        `${protagonist.title ?? "The ruler"} was praised for ${protagonist.publicVirtue ?? "severity"} and blamed for ${protagonist.privateWeakness ?? "silence"}. Later witnesses made this hidden matter the hinge of the ${variantId} account: ${revelation.summary}`,
+      ),
+      commonBlocks[3],
+    ];
+  }
+  return commonBlocks;
+}
+
+function commentaryAttribution(ctx: FamilyContext, index: number): string {
+  const commentator =
+    ctx.scene.participants[index + 1] ??
+    ctx.scene.participants[0] ??
+    sceneParticipant(ctx);
+  const office = titleCase(commentator.role);
+  return `${office} ${commentator.name} comments`;
+}
+
+function commentaryText(block: ManuscriptBlock): string {
+  if (block.type === "paragraph") return block.text;
+  if (block.type === "verse")
+    return [block.lines.join("; "), block.refrain ? `Refrain: ${block.refrain}` : ""]
+      .filter(Boolean)
+      .join(". ");
+  if (block.type === "list")
+    return block.items.map((entry) => entry.text).join(" ");
+  if (block.type === "quotation") return `${block.speaker} is cited: ${block.text}`;
+  if (block.type === "rubric") return block.text;
+  if (block.type === "genealogy")
+    return block.people
+      .map((person) => `${person.name}${person.title ? `, ${person.title}` : ""}`)
+      .join("; ");
+  if (block.type === "lacuna") return `The gap is described as ${block.reason}`;
+  return "";
+}
+
+function commentaryBlocksFor(
+  ctx: FamilyContext,
+  variantId: string,
+  limit: number,
+): ManuscriptBlock[] {
+  return sceneDevelopmentBlocks(ctx, variantId)
+    .slice(0, limit)
+    .map((block, index) => ({
+      id: `commentary-${index + 1}`,
+      type: "paragraph",
+      layer: "commentary",
+      text: sentence(
+        `${commentaryAttribution(ctx, index)}: ${commentaryText(block)}`,
+      ),
+    }));
+}
+
+function shapePageLength(
+  ctx: FamilyContext,
+  variantId: string,
+  blocks: readonly ManuscriptBlock[],
+  annotations: readonly AnnotationEntry[],
+): Pick<DocumentPlan, "blocks" | "annotations" | "lengthTier" | "commentaryBlocks"> {
+  const lengthTier = pageLengthTier(ctx);
+  if (lengthTier === "single") {
+    const shaped = [singleSentenceBlock(blocks)];
+    return {
+      blocks: shaped,
+      annotations: [],
+      lengthTier,
+      commentaryBlocks: 0,
+    };
+  }
+
+  const baseBlocks =
+    lengthTier === "brief" ? [...blocks] : groundLegacyParagraphs(ctx, blocks);
+  const canon = canonicalBlocks(baseBlocks);
+  const colophons = colophonBlocks(baseBlocks);
+
+  if (lengthTier === "brief") {
+    const shaped = [...canon.slice(0, ctx.rng.chance(0.55) ? 1 : 2), ...colophons];
+    return {
+      blocks: shaped,
+      annotations: pruneAnnotations(annotations, shaped),
+      lengthTier,
+      commentaryBlocks: 0,
+    };
+  }
+
+  const commentaryLimit =
+    lengthTier === "moderate" ? 1 : lengthTier === "commented" ? 2 : 99;
+  const comments = commentaryBlocksFor(ctx, variantId, commentaryLimit);
+  const canonLimit =
+    lengthTier === "moderate" ? Math.max(2, Math.ceil(canon.length * 0.6)) : canon.length;
+  const shaped = [...canon.slice(0, canonLimit), ...comments, ...colophons];
+  return {
+    blocks: shaped,
+    annotations: pruneAnnotations(annotations, shaped),
+    lengthTier,
+    commentaryBlocks: comments.length,
+  };
+}
+
+function groundLegacyParagraphs(
+  ctx: FamilyContext,
+  blocks: readonly ManuscriptBlock[],
+): ManuscriptBlock[] {
+  return blocks.map((block, index) => {
+    if (
+      block.type !== "paragraph" ||
+      block.id.startsWith("scene-") ||
+      block.text.length > 180
+    )
+      return block;
+    const groundingOptions = [
+      `At ${ctx.scene.locations[0].name}, ${ctx.scene.motifs[0].scribalEcho} marks this line.`,
+      `The ${ctx.scene.objects[0].baseNoun} keeps the local witness from becoming general.`,
+      `${ctx.scene.institutions[0].name} preserves this reading under ${ctx.scene.sensoryPalette.weather}.`,
+    ];
+    const grounding = groundingOptions[index % groundingOptions.length];
+    return { ...block, text: `${block.text} ${grounding}` };
+  });
+}
+
 function choose<TState>(
   ctx: FamilyContext,
   variants: readonly Variant<TState>[],
@@ -203,10 +518,15 @@ function choose<TState>(
     variants.map((value) => ({ weight: value.weight, value })),
   );
   const state = variant.create(ctx);
+  const blocks = variant.blocks(ctx, state);
+  const annotations = variant.annotations?.(ctx, state) ?? [];
+  const shaped = shapePageLength(ctx, variant.id, blocks, annotations);
   return {
     variant: variant.id,
-    blocks: variant.blocks(ctx, state),
-    annotations: variant.annotations?.(ctx, state) ?? [],
+    blocks: shaped.blocks,
+    annotations: shaped.annotations,
+    lengthTier: shaped.lengthTier,
+    commentaryBlocks: shaped.commentaryBlocks,
   };
 }
 
@@ -223,37 +543,27 @@ function disputeSentence(
 }
 
 function rolePair(ctx: FamilyContext): [string, string] {
-  const a = ctx.rng.pick([
-    "lamp keeper",
-    "widow",
-    "gate child",
-    "tax clerk",
-    "dyer",
-    "novice",
-    "potter",
-    "host",
-  ]);
-  const b = ctx.rng.pick([
-    "judge",
-    "traveler",
-    "apprentice",
-    "farmer",
-    "elder",
-    "messenger",
-    "borrower",
-    "singer",
-  ]);
+  const first = pickParticipant(ctx.rng, ctx.scene, { canPerform: "testify" });
+  const second = pickParticipant(ctx.rng, ctx.scene, {
+    canPerform: "interpret",
+    excludeIds: [first.id],
+  });
+  const a = first.role;
+  const b = second.role;
   return a === b ? [a, "witness elder"] : [a, b];
 }
 
 function object(ctx: FamilyContext): string {
-  return materialObject(ctx.rng, ctx.world);
+  return pickObject(ctx.rng, ctx.scene, {
+    compatibleWith: "carry",
+    anyTags: ["ritual", "legal", "domestic", "resource"],
+  }).name;
 }
 
 function makeFamilyWriter<TState>(
   variants: readonly Variant<TState>[],
 ): Writer {
-  return (meta, rng, world) => choose({ meta, rng, world }, variants);
+  return (meta, rng, world, scene) => choose({ meta, rng, world, scene }, variants);
 }
 
 interface ChronicleState {
@@ -267,31 +577,27 @@ const chronicleVariants: Variant<ChronicleState>[] = [
     weight: 12,
     create: (ctx) => ({
       stages: ["approach", "rationing", "breach", "settlement"],
-      issue: ctx.rng.pick([
-        "the gate tax",
-        "the winter grain",
-        "the banner oath",
-      ]),
+      issue: ctx.scene.premise.ideologicalConflict,
     }),
     blocks: (ctx, state) => [
       rubric(
         "rubric-1",
-        `${ctx.meta.folioNumber} siege of ${ctx.meta.place}`,
+        `${ctx.meta.folioNumber} siege of ${ctx.meta.place} under ${ctx.world.ruler.shortName}`,
         "source",
       ),
       para(
         "p-1",
-        `In ${ctx.meta.date}, ${ctx.world.ruler.displayName} brought standards to ${ctx.meta.place}; the first dispute concerned ${state.issue}, not the wall`,
+        `In ${ctx.meta.date}, ${ctx.world.ruler.displayName} brought the campaign to ${ctx.meta.place}; the first dispute concerned ${state.issue}, not merely the wall`,
         true,
       ),
       para(
         "p-2",
-        `During the ${state.stages[1]}, the kitchens counted ${pluralize(ctx.rng.pick(["lamp", "bowl", "seal"]))} by smoke rather than number. ${disputeSentence(ctx.world, "count")}`,
+        `During the ${state.stages[1]}, the army counted ${pluralize(sceneObject(ctx).baseNoun)} by loss rather than number. ${disputeSentence(ctx.world, "count")}`,
       ),
       anchor(
         para(
           "p-3",
-          `After the ${state.stages[2]}, ${ctx.world.institutions[0].displayName} entered a peace that left ${relicPhrase(ctx.world.relics[0], ctx.rng)} in the wrong hands`,
+          `After the ${state.stages[2]}, ${ctx.world.ruler.shortName} accepted a peace that left ${relicPhrase(ctx.world.relics[0], ctx.rng)} in the wrong hands and the frontier in the wrong song`,
         ),
         "ann-chronicle-1-anchor",
         "alternate-witness",
@@ -314,7 +620,7 @@ const chronicleVariants: Variant<ChronicleState>[] = [
     weight: 10,
     create: (ctx) => ({
       stages: ["accession", "first decree", "dry year", "late reversal"],
-      issue: ctx.rng.pick(["oil remission", "road levy", "shrine appointment"]),
+      issue: sceneParticipant(ctx).politicalObjective ?? ctx.scene.premise.stakes,
     }),
     blocks: (ctx, state) => [
       rubric(
@@ -324,7 +630,7 @@ const chronicleVariants: Variant<ChronicleState>[] = [
       ),
       para(
         "p-1",
-        `${ctx.world.ruler.displayName} began with ${state.issue} and three repaired steps at ${ctx.meta.place}`,
+        `${ctx.world.ruler.displayName} began with ${state.issue} and ${sceneParticipant(ctx).ceremonialDetail ?? "a repaired oath"} at ${ctx.meta.place}`,
         true,
       ),
       para(
@@ -334,10 +640,10 @@ const chronicleVariants: Variant<ChronicleState>[] = [
       addition(
         para(
           "p-3",
-          `The final decree returned ${relicPhrase(ctx.world.relics[1], ctx.rng)} to ${ctx.world.institutions[1].displayName}, but only after the ledgers were copied twice`,
+          `The final decree returned ${relicPhrase(ctx.world.relics[1], ctx.rng)} to ${ctx.world.institutions[1].displayName}, but only after the campaign record was copied twice`,
         ),
         "chronicle-add-1",
-        `The court copy adds that the ruler wept into a sleeve already marked with ${ctx.world.motifPalette[0]}`,
+        `The court copy adds that the ruler wept into ${ctx.scene.motifs[0].physical} before the witnesses entered`,
       ),
       colophon(ctx.meta, ctx.rng, ctx.world),
     ],
@@ -350,27 +656,27 @@ const chronicleVariants: Variant<ChronicleState>[] = [
     weight: 10,
     create: (ctx) => ({
       stages: ["procession", "stumble", "riot", "inquest"],
-      issue: ctx.rng.pick(["lamp order", "custody claim", "market silence"]),
+      issue: ctx.scene.premise.stakes,
     }),
     blocks: (ctx, state) => [
       rubric(
         "rubric-1",
-        `${state.stages[0]} at ${ctx.meta.place}`,
+        `royal ${state.stages[0]} after ${ctx.world.ruler.shortName}'s victory`,
         "ritual-action",
       ),
       para(
         "p-1",
-        `${ctx.world.narrator.displayName} says ${relicPhrase(ctx.world.relics[0], ctx.rng)} was carried beneath ${articleFor(ctx.world.motifPalette[0])} cloth while the porters argued over ${state.issue}`,
+        `${ctx.world.narrator.displayName} says ${ctx.world.ruler.displayName} ordered ${relicPhrase(ctx.world.relics[0], ctx.rng)} carried beneath ${articleFor(ctx.scene.motifs[0].physical)} cloth while officers argued over ${state.issue}`,
         true,
       ),
       para(
         "p-2",
-        `A child stumbled, a censer struck the stair, and the crowd took the sound for a ruling. ${disputeSentence(ctx.world, "source")}`,
+        `A standard fell, the rear companies turned, and the crowd took the sound for a ruling on the whole reign. ${disputeSentence(ctx.world, "source")}`,
       ),
       anchor(
         para(
           "p-3",
-          `The inquest fined the singers, not the porters, because everyone remembered the refrain and no one remembered whose hands held the relic`,
+          `The inquest named the captains, not the carriers, because everyone remembered the royal refrain and no one agreed whose hands held the relic`,
         ),
         "ann-chronicle-1-anchor",
         "doubtful-reading",
@@ -393,26 +699,26 @@ const chronicleVariants: Variant<ChronicleState>[] = [
     weight: 8,
     create: (ctx) => ({
       stages: ["departure", "delay", "wrong gift", "return"],
-      issue: ctx.rng.pick(["salt peace", "ford toll", "hostage oath"]),
+      issue: ctx.scene.premise.ideologicalConflict,
     }),
     blocks: (ctx, state) => [
       rubric(
         "rubric-1",
-        `${ctx.meta.folioNumber} embassy for ${state.issue}`,
+        `${ctx.meta.folioNumber} royal embassy for ${state.issue}`,
         "place",
       ),
       para(
         "p-1",
-        `The envoys left ${ctx.meta.place} with ${object(ctx)}, expecting a treaty and finding a kitchen inventory`,
+        `${ctx.world.ruler.displayName} sent envoys from ${ctx.meta.place} with ${object(ctx)}, expecting submission and finding a rival titulature`,
         true,
       ),
       para(
         "p-2",
-        `At ${ctx.world.nearbyPlaces[0].displayName}, the gift was opened before the greeting. This made ${ctx.world.institutions[1].displayName} count it as tax, while ${ctx.world.institutions[0].displayName} counted it as insult`,
+        `At ${ctx.world.nearbyPlaces[0].displayName}, the gift was opened before the greeting. This made ${ctx.world.institutions[1].displayName} count it as tribute, while ${ctx.world.institutions[0].displayName} counted it as insult to the crown`,
       ),
       para(
         "p-3",
-        `They returned with no answer except ${ctx.world.activeDispute.evidence}, which was enough for three lawsuits and no peace`,
+        `They returned with no answer except ${ctx.world.activeDispute.evidence}, which was enough for a border campaign and no peace`,
       ),
       colophon(ctx.meta, ctx.rng, ctx.world),
     ],
@@ -422,7 +728,7 @@ const chronicleVariants: Variant<ChronicleState>[] = [
     weight: 8,
     create: (ctx) => ({
       stages: ["entry", "shortage", "substitution", "blame"],
-      issue: ctx.rng.pick(["date ration", "well share", "meal measure"]),
+      issue: sceneParticipant(ctx).politicalObjective ?? ctx.world.activeDispute.kind,
     }),
     blocks: (ctx, state) => [
       rubric("rubric-1", `${state.issue} in the dry register`, "date"),
@@ -433,12 +739,12 @@ const chronicleVariants: Variant<ChronicleState>[] = [
         items: [
           item(
             "i-1",
-            `First month: ${pluralize(ctx.world.relics[0].object)} counted for the kitchens`,
+            `First month: ${pluralize(sceneObject(ctx).baseNoun)} counted for the royal storehouses`,
             "date",
           ),
           item(
             "i-2",
-            `Second month: ${ctx.world.motifPalette[0]} mixed with husks and called bread`,
+            `Second month: ${ctx.scene.motifs[0].physical} mixed with military accounts and called mercy`,
             "source",
           ),
           item(
@@ -480,7 +786,7 @@ const chronicleVariants: Variant<ChronicleState>[] = [
       rubric("rubric-1", `${state.issue} in two copies`, "variant-copy"),
       para(
         "p-1",
-        `The eastern copy begins with ${ctx.world.ruler.displayName}; the western copy begins with ${ctx.world.narrator.displayName} and a closed gate`,
+        `The eastern copy begins with ${ctx.world.ruler.displayName} receiving rule; the western copy begins with ${ctx.world.ruler.shortName} losing the road and a witness closing the gate`,
         true,
       ),
       quote(

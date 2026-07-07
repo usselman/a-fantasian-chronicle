@@ -1,7 +1,9 @@
 import { writers } from "../content/documents/families";
 import { createContext } from "./context";
+import { createFolioScene } from "../content/scenes/createScene";
 import type {
   DocumentFamily,
+  GenerationDiagnostics,
   GeneratedFolio,
   IllustrationBlock,
   OrnamentSpec,
@@ -30,6 +32,41 @@ function ornament(
   };
 }
 
+function diagnostics(
+  planVariant: string,
+  folio: Pick<GeneratedFolio, "scene" | "annotations">,
+): GenerationDiagnostics {
+  const scene = folio.scene;
+  return {
+    scenePremise: scene.premise.summary,
+    participants: scene.participants.map(
+      (participant) => `${participant.id}:${participant.name}:${participant.role}`,
+    ),
+    events: scene.events.map(
+      (event) => `${event.id}:${event.type}:${event.summary}`,
+    ),
+    causalChain: scene.causalChain.map(
+      (link) => `${link.fromEventId} ${link.relation} ${link.toEventId}`,
+    ),
+    motifs: scene.motifs.map(
+      (motif) => `${motif.seed}/${motif.physical}/${motif.metaphor}`,
+    ),
+    contradictions: scene.contradictions.map(
+      (contradiction) => contradiction.description,
+    ),
+    variant: planVariant,
+    consumedFacts: {
+      premise: [scene.premise.id],
+      events: scene.narrativeFocus.primaryEventIds,
+      motifs: scene.motifs.map((motif) => motif.id),
+    },
+    annotationEvidence: folio.annotations.map(
+      (annotation) => annotation.text,
+    ),
+    rejectedCandidates: scene.rejectedCandidates,
+  };
+}
+
 export function generateFolio(
   seed: string,
   family?: DocumentFamily,
@@ -42,52 +79,69 @@ export function generateFolio(
   const sigils = createSigilLexicon(`${seed}:${metadata.manuscript}`);
   const chaos = createChaosProfile(seed, metadata);
   const pageArt = createPageArt(seed, metadata, chaos);
-  const plan = writers[metadata.family](
-    metadata,
-    rng.fork(`blocks:${metadata.family}`),
+  const { scene, warnings: sceneWarnings } = createFolioScene(
+    seed,
+    metadata.family,
+    rng,
     world,
   );
-  const blocks = plan.blocks;
+  const plan = writers[metadata.family](
+    metadata,
+    rng.fork(`plan:${metadata.family}`),
+    world,
+    scene,
+  );
   const art: IllustrationBlock = {
     id: "illustration-1",
     type: "illustration",
     family: metadata.illustrationFamily,
-    caption: `${metadata.illustrationFamily} sigil for ${metadata.focus}`,
+    caption: `${metadata.illustrationFamily} sigil for ${scene.motifs[0].physical}`,
     spec: ornament(seed, metadata.illustrationFamily, sigils),
   };
-  blocks.splice(Math.min(2, blocks.length), 0, art);
+  const artIndex = Math.min(2, plan.blocks.length);
+  const blocks = [
+    ...plan.blocks.slice(0, artIndex),
+    art,
+    ...plan.blocks.slice(artIndex),
+  ];
   const annotations = plan.annotations;
   trace.push(`family variant -> ${plan.variant}`);
+  trace.push(`page length -> ${plan.lengthTier}`);
+  trace.push(`commentary blocks -> ${plan.commentaryBlocks}`);
   trace.push(`chaos -> ${chaos.textualStability}`);
   trace.push(
     `ornament -> ${ornament(seed, metadata.illustrationFamily, sigils)
       .glyphs.map((g) => g.role)
       .join(",")}`,
   );
+  trace.push(`scene -> ${scene.premise.summary}`);
+  trace.push(`scene mode -> ${scene.premise.chronicleMode ?? scene.narrativeFocus.mode}`);
   const anomalies: ScribalAnomaly[] = [];
-  if (rng.chance(0.62))
+  const allowsAnomalies =
+    plan.lengthTier !== "single" && plan.lengthTier !== "brief";
+  if (allowsAnomalies && rng.chance(0.62))
     anomalies.push({
       id: "anomaly-1",
       tier: "common",
-      description: `The page is ${metadata.condition}.`,
+      description: `Witness condition: ${metadata.condition}.`,
     });
-  if (rng.chance(0.22))
+  if (allowsAnomalies && rng.chance(0.22))
     anomalies.push({
       id: "anomaly-2",
       tier: "occasional",
-      description: `The scribe ${metadata.scribe} complains of ${metadata.scribalTemperament === "hungry" ? "thin soup" : "cold ink"}.`,
+      description: `A later hand notes ${scene.lexicalBindings.transmissionNote}.`,
       blockId: blocks[blocks.length - 1]?.id,
     });
-  if (rng.chance(0.04))
+  if (allowsAnomalies && rng.chance(0.04))
     anomalies.push({
       id: "anomaly-3",
       tier: "rare",
-      description:
-        "A recurring glyph appears beside every mention of the gate.",
+      description: `Recurring glyph: ${scene.motifs[0].scribalEcho}.`,
     });
-  return {
+  const folio = {
     metadata,
     world,
+    scene,
     blocks,
     annotations,
     hands,
@@ -95,7 +149,8 @@ export function generateFolio(
     pageArt,
     chaos,
     anomalies,
-    warnings: [],
+    warnings: sceneWarnings,
     trace,
   };
+  return { ...folio, diagnostics: diagnostics(plan.variant, folio) };
 }
