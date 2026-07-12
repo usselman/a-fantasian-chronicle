@@ -364,6 +364,8 @@ a:focus-visible {
   transform: rotate(var(--hand-tilt));
 }
 .footnote-entry {
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
   margin: 0.35rem 0;
   padding-left: 1.2rem;
   text-indent: -1.2rem;

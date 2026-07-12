@@ -24,10 +24,11 @@ export function cleanText(text: string): string {
     .replace(/([.!?]){2,}/g, "$1")
     .replace(/,\s*([.!?])/g, "$1")
     .replace(/\bthe the\b/gi, "the")
+    .replace(/\b([A-Za-z]+)\s+\1\b/gi, "$1")
     .replace(/\ba ([aeiou])/gi, "an $1")
     .replace(/\ban ([bcdfghjklmnpqrstvwxyz])/gi, "a $1")
     .replace(
-      /([.!?]\s+)([a-z])/g,
+      /([.!?][”"']?\s+)([a-z])/g,
       (_, boundary: string, letter: string) =>
         `${boundary}${letter.toUpperCase()}`,
     )

@@ -3,6 +3,8 @@ import { sigilRoles } from "./sigils";
 import { generateFolio } from "./generate";
 import type { GeneratedFolio, ManuscriptBlock } from "./model";
 import { passesPhonotactics } from "../content/language";
+import { annotationCorpus, proseCorpus, validateCorpus } from "../content/corpus";
+import { rejectCandidate } from "./realization";
 
 export interface ValidationResult {
   checked: number;
@@ -95,7 +97,7 @@ function anchors(folio: GeneratedFolio): Set<string> {
 }
 
 export function validateSeeds(count: number): ValidationResult {
-  const failures: string[] = [];
+  const failures: string[] = validateCorpus([...proseCorpus, ...annotationCorpus]);
   const personalNames = new Set<string>();
   const places = new Set<string>();
   const manuscripts = new Set<string>();
@@ -169,7 +171,7 @@ export function validateSeeds(count: number): ValidationResult {
         failures.push(`${i}: empty annotation ${annotation.id}`);
     }
     const wordCount = text.split(/\s+/).filter(Boolean).length;
-    if (wordCount < 70 || wordCount > 1050)
+    if (wordCount < 8 || wordCount > 1050)
       failures.push(`${i}: word count ${wordCount}`);
     if (/\s{2,}/.test(text)) failures.push(`${i}: doubled space`);
     if (/[.!?]{2,}/.test(text)) failures.push(`${i}: doubled punctuation`);
@@ -204,6 +206,15 @@ export function validateSeeds(count: number): ValidationResult {
       paragraphCounts.set(paragraph, (paragraphCounts.get(paragraph) ?? 0) + 1);
     if (new Set(paragraphs).size !== paragraphs.length)
       failures.push(`${i}: repeated exact paragraph`);
+    const exactProse = folio.blocks
+      .filter((block) => block.type === "paragraph" || block.type === "quotation")
+      .flatMap(proseSentences);
+    if (new Set(exactProse).size !== exactProse.length)
+      failures.push(`${i}: repeated exact prose block`);
+    for (const paragraph of paragraphs) {
+      for (const reason of rejectCandidate(paragraph, 220))
+        failures.push(`${i}: paragraph ${reason}`);
+    }
     const entityIds = [
       folio.world.primaryPlace.id,
       ...folio.world.nearbyPlaces.map((place) => place.id),

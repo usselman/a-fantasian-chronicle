@@ -18,6 +18,15 @@ import {
 import { generateFolio } from "../src/generation/generate";
 import { createRng } from "../src/generation/rng";
 import { validateSeeds } from "../src/generation/validate";
+import { proseCorpus } from "../src/content/corpus";
+import { generateMarkov, tokenize, trainMarkov } from "../src/generation/markov";
+import {
+  bindSemanticTokens,
+  passageProfiles,
+  realizeText,
+  rejectCandidate,
+  shortenAtBoundary,
+} from "../src/generation/realization";
 
 describe("generation", () => {
   it("is deterministic for prose, hands, sigils, art, borders, and annotations", () => {
@@ -214,5 +223,62 @@ describe("generation", () => {
           ),
       ),
     ).toBe(true);
+  });
+
+  it("trains and realizes token Markov models deterministically", () => {
+    const sources = proseCorpus.filter((entry) => entry.role === "opening");
+    const a = trainMarkov(sources, 2);
+    const b = trainMarkov(sources, 2);
+    expect([...a.transitions]).toEqual([...b.transitions]);
+    expect(generateMarkov(a, createRng("markov-fixed"), { minTokens: 5, maxTokens: 50 }))
+      .toEqual(generateMarkov(b, createRng("markov-fixed"), { minTokens: 5, maxTokens: 50 }));
+    expect(trainMarkov(sources, 1).order).toBe(1);
+    expect(trainMarkov(sources, 3).order).toBe(3);
+  });
+
+  it("binds semantic placeholders only to the current folio world", () => {
+    const folio = generateFolio("semantic-binding", "chronicle");
+    const bound = bindSemanticTokens("<RULER> kept <MANUSCRIPT> at <PLACE>.", folio.world, createRng("binding"));
+    expect(bound).toContain(folio.world.ruler.displayName);
+    expect(bound).toContain(folio.world.manuscripts[0].displayName);
+    expect(bound).toContain(folio.world.primaryPlace.displayName);
+    expect(bound).not.toMatch(/<[A-Z_]+>/);
+  });
+
+  it("rejects malformed candidates and always has an authored fallback", () => {
+    expect(rejectCandidate("the gate the gate")).toContain("incomplete");
+    expect(rejectCandidate("The the gate.")).toContain("adjacent repetition");
+    const folio = generateFolio("fallback-world", "law");
+    const result = realizeText("The authored line remains.", "law", "colophon", folio.world, createRng("force-empty-role"));
+    expect(result.text).toBe("The authored line remains.");
+    expect(result.fallback || result.mode === "authored").toBe(true);
+  });
+
+  it("keeps defensive shortening word-aware and nonempty", () => {
+    const result = shortenAtBoundary("Three lines were lost beneath the stain; the winter court scraped the remainder.", 7);
+    expect(result.shortened).toBe(true);
+    expect(tokenize(result.text).length).toBeGreaterThan(0);
+    expect(result.text).toMatch(/[.!?]$/);
+  });
+
+  it("reaches every page profile with broad structural and length variation", () => {
+    const folios = Array.from({ length: 500 }, (_, index) => generateFolio(`profile-sample-${index}`, families[index % families.length]));
+    const selected = new Set(folios.map((folio) => folio.trace.find((line) => line.startsWith("passage profile"))?.split(" -> ")[1]));
+    expect(selected).toEqual(new Set(passageProfiles.map((profile) => profile.name)));
+    const counts = folios.map((folio) => folio.blocks.length);
+    expect(Math.max(...counts) - Math.min(...counts)).toBeGreaterThanOrEqual(4);
+    expect(folios.some((folio) => folio.trace.includes("passage profile -> fragment") && folio.blocks.length <= 4)).toBe(true);
+  });
+
+  it("uses Markov conservatively and keeps notes shorter than prose", () => {
+    const folios = Array.from({ length: 400 }, (_, index) => generateFolio(`strategy-sample-${index}`, families[index % families.length]));
+    const realizations = folios.flatMap((folio) => folio.trace.filter((line) => line.startsWith("realization ")));
+    const markov = realizations.filter((line) => /-> (markov|hybrid)/.test(line)).length;
+    expect(markov).toBeGreaterThan(0);
+    expect(markov).toBeLessThan(realizations.length);
+    const noteLengths = folios.flatMap((folio) => folio.annotations.map((note) => note.text.split(/\s+/).length));
+    const paragraphLengths = folios.flatMap((folio) => folio.blocks.filter((block) => block.type === "paragraph").map((block) => block.text.split(/\s+/).length));
+    expect(noteLengths.reduce((a, b) => a + b, 0) / noteLengths.length)
+      .toBeLessThan(paragraphLengths.reduce((a, b) => a + b, 0) / paragraphLengths.length);
   });
 });
