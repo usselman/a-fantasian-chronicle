@@ -211,9 +211,15 @@ export function validateSeeds(count: number): ValidationResult {
       .flatMap(proseSentences);
     if (new Set(exactProse).size !== exactProse.length)
       failures.push(`${i}: repeated exact prose block`);
-    for (const paragraph of paragraphs) {
-      for (const reason of rejectCandidate(paragraph, 220))
+    for (const block of folio.blocks.filter((value) => value.type === "paragraph")) {
+      const generated = folio.trace.some((line) =>
+        line.startsWith(`realization ${block.id} -> markov`) ||
+        line.startsWith(`realization ${block.id} -> hybrid`),
+      );
+      for (const reason of rejectCandidate(block.text, 220)) {
+        if (reason === "repeated n-gram" && !generated) continue;
         failures.push(`${i}: paragraph ${reason}`);
+      }
     }
     const entityIds = [
       folio.world.primaryPlace.id,

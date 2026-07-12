@@ -1,66 +1,146 @@
-import type { CorpusEntry, NarrativeRole } from "./types";
-import type { DocumentFamily } from "../../generation/model";
+import { families } from "../canon/world";
+import { canonicalNotes } from "./annotations/canonical";
+import { complaintNotes } from "./annotations/complaints";
+import { correctionNotes } from "./annotations/corrections";
+import { dissentNotes } from "./annotations/dissent";
+import { reconstructionNotes } from "./annotations/reconstructions";
+import { variantNotes } from "./annotations/variants";
+import { witnessNotes } from "./annotations/witness";
+import {
+  isDirectOutputEntry,
+  narrativeRoles,
+  supportedSemanticTokens,
+} from "./helpers";
+import { chronicleCorpus } from "./prose/chronicle";
+import { colophonCorpus } from "./prose/colophons";
+import { commentaryCorpus } from "./prose/commentary";
+import { dreamCorpus } from "./prose/dream";
+import { fragmentCorpus } from "./prose/fragments";
+import { globalCorpus } from "./prose/global";
+import { lamentCorpus } from "./prose/lament";
+import { lawCorpus } from "./prose/law";
+import { mythCorpus } from "./prose/myth";
+import { parableCorpus } from "./prose/parable";
+import { proverbCorpus } from "./prose/proverbs";
+import { prophecyCorpus } from "./prose/prophecy";
+import { templeCorpus } from "./prose/temple";
+import { travelCorpus } from "./prose/travel";
+import type { AnnotationKind } from "../../generation/model";
+import type { CorpusEntry } from "./types";
 
-const entry = (
-  id: string, family: DocumentFamily | "global", role: NarrativeRole,
-  text: string, tags: readonly string[], weight = 1,
-): CorpusEntry => ({
-  id, family, variant: "incremental-core", role, discourse: role,
-  tone: tags.includes("lament") ? "grieving" : "archival",
-  positions: role === "opening" ? ["begin"] : role === "judgment" ? ["end"] : ["middle", "end"],
-  mayBegin: role === "opening" || role === "setting", mayEnd: role !== "opening",
-  requiredSlots: [...new Set(text.match(/<[A-Z_]+>/g) ?? [])] as CorpusEntry["requiredSlots"],
-  optionalSlots: [], text, annotationKind: undefined,
-  minTokens: 5, maxTokens: 48, tags, weight,
-});
+export const proseModules = {
+  global: globalCorpus,
+  chronicle: chronicleCorpus,
+  colophons: colophonCorpus,
+  temple: templeCorpus,
+  myth: mythCorpus,
+  parable: parableCorpus,
+  dream: dreamCorpus,
+  law: lawCorpus,
+  commentary: commentaryCorpus,
+  proverbs: proverbCorpus,
+  prophecy: prophecyCorpus,
+  lament: lamentCorpus,
+  travel: travelCorpus,
+  fragments: fragmentCorpus,
+} as const;
 
-export const proseCorpus: readonly CorpusEntry[] = [
-  entry("global-opening-1", "global", "opening", "At <PLACE>, <NARRATOR> set down the account before the lamps were counted.", ["opening", "setting"]),
-  entry("global-opening-2", "global", "opening", "The copy kept by <INSTITUTION> begins with <EVIDENCE>, though the first hand is uncertain.", ["opening", "witness"]),
-  entry("global-action-1", "global", "action", "<PERSON> carried <RELIC> through <PLACE>, while <PRESSURE> made every witness cautious.", ["action"]),
-  entry("global-witness-1", "global", "witness", "<MANUSCRIPT> preserves <CLAIM_A>; another hand answers with <CLAIM_B>.", ["witness", "dispute"]),
-  entry("global-consequence-1", "global", "consequence", "Therefore <DISPUTE_PARTY_A> guarded <EVIDENCE>, and <DISPUTE_PARTY_B> guarded the debt.", ["consequence"]),
-  entry("global-ambiguity-1", "global", "ambiguity", "Whether this was <RITUAL> or warning, the stain does not permit judgment.", ["ambiguity", "damage"]),
-  entry("chronicle-event-1", "chronicle", "action", "In the season of <MOTIF>, <RULER> ordered <OBJECT> brought to <PLACE>.", ["action", "chronicle"], 2),
-  entry("chronicle-witness-1", "chronicle", "witness", "<NARRATOR> saw the gate opened once; <MANUSCRIPT> records that it opened twice.", ["witness", "chronicle"], 2),
-  entry("parable-pressure-1", "parable", "action", "<ROLE_A> asked <ROLE_B> for <OBJECT>, but received only the measure of it.", ["action", "parable"], 2),
-  entry("parable-end-1", "parable", "judgment", "Thus the one who priced <RELIC> could not price <STAKES>.", ["judgment", "parable"], 2),
-  entry("hymn-ritual-1", "hymn", "ritual", "Before <RITUAL>, name <MOTIF>; after it, leave the name unwritten.", ["ritual", "refrain"], 2),
-  entry("lament-loss-1", "lament", "lament", "<PLACE> has lost its lamp, and <NARRATOR> has lost the word for returning.", ["lament"], 2),
-  entry("prophecy-turn-1", "prophecy", "prophecy", "When <TURN> comes beneath <MOTIF>, <RULER> will ask the sealed gate for witness.", ["prophecy"], 2),
-  entry("dream-image-1", "dream", "ambiguity", "I saw <RELIC> drinking from the shadow of <PLACE>, and no one called it strange.", ["dream", "ambiguity"], 2),
-  entry("commentary-reading-1", "commentary", "interpretation", "The older reading favors <CLAIM_A>, but the scraped letter serves <CLAIM_B>.", ["interpretation", "correction"], 2),
+export const annotationModules = {
+  corrections: correctionNotes,
+  dissent: dissentNotes,
+  witness: witnessNotes,
+  complaints: complaintNotes,
+  variants: variantNotes,
+  reconstructions: reconstructionNotes,
+  canonical: canonicalNotes,
+} as const;
+
+// A new corpus file is inert until it is imported and spread through one of
+// these registries. Tests compare every registered module with the aggregates.
+export const proseCorpus: readonly CorpusEntry[] = Object.values(proseModules).flat();
+export const annotationCorpus: readonly CorpusEntry[] = Object.values(annotationModules).flat();
+
+const annotationKinds: readonly AnnotationKind[] = [
+  "canonical-addition", "dissent", "correction", "witness-note", "complaint",
+  "reconstruction", "variant", "colophon",
 ];
 
-const note = (id: string, kind: NonNullable<CorpusEntry["annotationKind"]>, text: string): CorpusEntry => ({
-  ...entry(id, "global", kind === "correction" ? "correction" : "witness", text, [kind, "scribal"]),
-  annotationKind: kind, minTokens: 2, maxTokens: kind === "reconstruction" ? 22 : 16,
-});
+const words = (text: string): number =>
+  text.match(/[A-Za-z]+(?:[’'][A-Za-z]+)?|\d+/g)?.length ?? 0;
 
-export const annotationCorpus: readonly CorpusEntry[] = [
-  note("note-correction-1", "correction", "Perhaps ‘widow’; the hook is wrong."),
-  note("note-correction-2", "correction", "The old ink ends at ‘gate.’"),
-  note("note-dissent-1", "dissent", "Our house does not read this."),
-  note("note-dissent-2", "dissent", "He names himself falsely."),
-  note("note-witness-1", "witness-note", "I saw no second lamp."),
-  note("note-witness-2", "witness-note", "Not so in <MANUSCRIPT>."),
-  note("note-complaint-1", "complaint", "The hungry hand lies here."),
-  note("note-complaint-2", "complaint", "Cold ink; no bread."),
-  note("note-variant-1", "variant", "The river copy gives another name."),
-  note("note-reconstruction-1", "reconstruction", "Three lines lost beneath the stain."),
-  note("note-canonical-1", "canonical-addition", "The seal came later."),
-];
+const normalizedText = (text: string): string =>
+  text.toLowerCase().replace(/<[A-Z_]+>/g, "<slot>").replace(/[^a-z0-9<>]+/g, " ").trim();
 
-export function validateCorpus(entries: readonly CorpusEntry[]): string[] {
+const similarity = (left: string, right: string): number => {
+  const a = new Set(normalizedText(left).split(" "));
+  const b = new Set(normalizedText(right).split(" "));
+  const shared = [...a].filter((value) => b.has(value)).length;
+  return shared / Math.max(1, new Set([...a, ...b]).size);
+};
+
+export interface CorpusAudit {
+  errors: string[];
+  warnings: string[];
+}
+
+export function auditCorpus(entries: readonly CorpusEntry[]): CorpusAudit {
   const errors: string[] = [];
+  const warnings: string[] = [];
   const ids = new Set<string>();
+  const texts = new Map<string, string>();
+  const supported = new Set<string>(supportedSemanticTokens);
+  const validFamilies = new Set<string>([...families, "global"]);
+  const validRoles = new Set<string>(narrativeRoles);
+  const validKinds = new Set<string>(annotationKinds);
+
   for (const value of entries) {
     if (ids.has(value.id)) errors.push(`duplicate corpus id ${value.id}`);
     ids.add(value.id);
     if (!value.text.trim()) errors.push(`empty corpus text ${value.id}`);
+    if (!validFamilies.has(value.family)) errors.push(`invalid corpus family ${value.id}:${value.family}`);
+    if (!validRoles.has(value.role)) errors.push(`invalid corpus role ${value.id}:${value.role}`);
+    if (value.annotationKind && !validKinds.has(value.annotationKind)) errors.push(`invalid annotation kind ${value.id}:${value.annotationKind}`);
     if (value.minTokens < 1 || value.maxTokens < value.minTokens) errors.push(`invalid corpus limits ${value.id}`);
+    const placeholders = value.text.match(/<[A-Z_]+>/g) ?? [];
+    for (const placeholder of placeholders)
+      if (!supported.has(placeholder)) errors.push(`unsupported placeholder ${value.id}:${placeholder}`);
+    if (new Set(placeholders).size !== value.requiredSlots.length) errors.push(`placeholder metadata mismatch ${value.id}`);
+    if (isDirectOutputEntry(value) && !/[.!?][”’"']?$/.test(value.text)) errors.push(`direct output lacks terminal punctuation ${value.id}`);
+    if ((value.form === "fragment" || value.form === "skeleton") && value.mayEnd) errors.push(`fragment eligible for standalone output ${value.id}`);
+    if (value.form === "complete" && !/[.!?][”’"']?$/.test(value.text)) errors.push(`incomplete text marked complete ${value.id}`);
+    if ((value.text.match(/[“”"]/g) ?? []).length % 2) errors.push(`malformed quotes ${value.id}`);
+    const textKey = normalizedText(value.text);
+    const previous = texts.get(textKey);
+    if (previous) errors.push(`duplicate corpus text ${previous}:${value.id}`);
+    else texts.set(textKey, value.id);
+    const count = words(value.text);
+    if (value.annotationKind && (count < value.minTokens || count > value.maxTokens))
+      errors.push(`annotation length ${value.id}:${count}`);
   }
-  return errors;
+
+  const complete = entries.filter((value) => isDirectOutputEntry(value));
+  for (let left = 0; left < complete.length; left += 1) {
+    for (let right = left + 1; right < complete.length; right += 1) {
+      if (complete[left].role !== complete[right].role) continue;
+      const score = similarity(complete[left].text, complete[right].text);
+      if (score >= 0.82) warnings.push(`near duplicate ${complete[left].id}:${complete[right].id}:${score.toFixed(2)}`);
+    }
+  }
+  return { errors, warnings };
 }
 
-export type { CorpusEntry, NarrativeRole, SemanticToken } from "./types";
+export function validateCorpus(entries: readonly CorpusEntry[]): string[] {
+  return auditCorpus(entries).errors;
+}
+
+export type {
+  CorpusEntry,
+  CorpusForm,
+  NarrativeRole,
+  SemanticToken,
+} from "./types";
+export {
+  isDirectOutputEntry,
+  narrativeRoles,
+  supportedSemanticTokens,
+} from "./helpers";

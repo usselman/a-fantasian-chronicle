@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { families } from "../src/content/canon/world";
 import {
   createPhonology,
@@ -18,10 +20,22 @@ import {
 import { generateFolio } from "../src/generation/generate";
 import { createRng } from "../src/generation/rng";
 import { validateSeeds } from "../src/generation/validate";
-import { proseCorpus } from "../src/content/corpus";
+import {
+  annotationCorpus,
+  annotationModules,
+  auditCorpus,
+  isDirectOutputEntry,
+  proseCorpus,
+  proseModules,
+  supportedSemanticTokens,
+} from "../src/content/corpus";
+import { entry } from "../src/content/corpus/helpers";
+import { fragmentCorpus } from "../src/content/corpus/prose/fragments";
+import { mythCorpus } from "../src/content/corpus/prose/myth";
 import { generateMarkov, tokenize, trainMarkov } from "../src/generation/markov";
 import {
   bindSemanticTokens,
+  familyNarrativePlans,
   passageProfiles,
   realizeText,
   rejectCandidate,
@@ -182,6 +196,7 @@ describe("generation", () => {
     expect(pluralize("tally")).toBe("tallies");
     expect(pluralize("fig knife")).toBe("fig knives");
     expect(sentence("  gate answered,,  ")).toBe("Gate answered.");
+    expect(sentence("read ‘widow,’ not ‘judge.’")).toBe("Read ‘widow,’ not ‘judge.’");
     expect(stripTerminal("Already done...")).toBe("Already done");
     const rng = createRng("weighted-choice");
     expect(
@@ -270,6 +285,29 @@ describe("generation", () => {
     expect(folios.some((folio) => folio.trace.includes("passage profile -> fragment") && folio.blocks.length <= 4)).toBe(true);
   });
 
+  it("keeps colophons short, varied, corpus-informed, and near twenty-five percent", () => {
+    const folios = Array.from({ length: 1200 }, (_, index) =>
+      generateFolio(`colophon-sample-${index}`, families[index % families.length]),
+    );
+    const colophons = folios.flatMap((folio) =>
+      folio.blocks.filter((block) => block.type === "colophon"),
+    );
+    const rate = colophons.length / folios.length;
+    expect(rate).toBeGreaterThan(0.2);
+    expect(rate).toBeLessThan(0.3);
+    expect(colophons.every((block) => block.text.split(/\s+/).length <= 24)).toBe(true);
+    expect(new Set(colophons.map((block) => block.text)).size).toBeGreaterThan(40);
+    expect(
+      folios.some((folio) =>
+        folio.trace.some(
+          (line) =>
+            line.startsWith("realization colophon-1 ->") &&
+            /sources=colophon-/.test(line),
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it("uses Markov conservatively and keeps notes shorter than prose", () => {
     const folios = Array.from({ length: 400 }, (_, index) => generateFolio(`strategy-sample-${index}`, families[index % families.length]));
     const realizations = folios.flatMap((folio) => folio.trace.filter((line) => line.startsWith("realization ")));
@@ -280,5 +318,79 @@ describe("generation", () => {
     const paragraphLengths = folios.flatMap((folio) => folio.blocks.filter((block) => block.type === "paragraph").map((block) => block.text.split(/\s+/).length));
     expect(noteLengths.reduce((a, b) => a + b, 0) / noteLengths.length)
       .toBeLessThan(paragraphLengths.reduce((a, b) => a + b, 0) / paragraphLengths.length);
+  });
+
+  it("imports every registered corpus module into its aggregate", () => {
+    expect(proseCorpus).toEqual(Object.values(proseModules).flat());
+    expect(annotationCorpus).toEqual(Object.values(annotationModules).flat());
+    expect(proseCorpus.length).toBeGreaterThanOrEqual(350);
+    expect(annotationCorpus.length).toBeGreaterThanOrEqual(150);
+    const corpusRoot = fileURLToPath(new URL("../src/content/corpus/", import.meta.url));
+    const proseFiles = readdirSync(`${corpusRoot}/prose`).map((name) => name.replace(/\.ts$/, "")).sort();
+    const annotationFiles = readdirSync(`${corpusRoot}/annotations`).map((name) => name.replace(/\.ts$/, "")).sort();
+    expect(Object.keys(proseModules).sort()).toEqual(proseFiles);
+    expect(Object.keys(annotationModules).sort()).toEqual(annotationFiles);
+  });
+
+  it("keeps corpus IDs globally unique and structural validation clean", () => {
+    const all = [...proseCorpus, ...annotationCorpus];
+    expect(new Set(all.map((value) => value.id))).toHaveLength(all.length);
+    expect(auditCorpus(all).errors).toEqual([]);
+  });
+
+  it("rejects unsupported placeholders and exact source duplicates", () => {
+    const invalid = {
+      ...entry("invalid-placeholder", "global", "opening", "<UNSUPPORTED> entered the gate.", ["test"]),
+      requiredSlots: ["<UNSUPPORTED>"],
+    } as unknown as (typeof proseCorpus)[number];
+    const duplicate = { ...proseCorpus[0], id: "duplicate-source" };
+    const errors = auditCorpus([invalid, proseCorpus[0], duplicate]).errors;
+    expect(errors.some((value) => value.includes("unsupported placeholder"))).toBe(true);
+    expect(errors.some((value) => value.includes("duplicate corpus text"))).toBe(true);
+  });
+
+  it("binds every supported semantic placeholder", () => {
+    const folio = generateFolio("all-semantic-bindings", "myth");
+    const text = bindSemanticTokens(supportedSemanticTokens.join(" "), folio.world, createRng("all-bindings"));
+    expect(text).not.toMatch(/<[A-Z_]+>/);
+  });
+
+  it("keeps fragments out of direct output while using them in training", () => {
+    expect(fragmentCorpus.every((value) => !isDirectOutputEntry(value))).toBe(true);
+    const complete = entry("training-complete", "global", "action", "The scribes argued beneath the broken seal.", ["test"]);
+    const fragment = entry("training-fragment", "global", "action", "beneath the broken seal", ["test"], 1, "fragment");
+    const model = trainMarkov([complete, fragment], 2);
+    expect(model.sources).toContain(fragment);
+    expect(model.transitions.has("beneath\u0001the")).toBe(true);
+    const folio = generateFolio("fragment-direct-world", "chronicle");
+    for (let index = 0; index < 80; index += 1) {
+      const result = realizeText("The authored line remains.", "chronicle", "action", folio.world, createRng(`fragment-direct-${index}`));
+      if (result.mode === "compositional")
+        expect(result.sourceIds.every((id) => !id.startsWith("fragment-") && !id.startsWith("skeleton-"))).toBe(true);
+    }
+  });
+
+  it("provides multiple myth atoms for every planned myth role", () => {
+    const planned = familyNarrativePlans.myth;
+    expect(planned).toBeDefined();
+    for (const role of new Set([...(planned?.required ?? []), ...(planned?.optional ?? []), ...(planned?.endings ?? [])])) {
+      if (role === "colophon") continue;
+      expect(mythCorpus.filter((value) => value.role === role).length).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it("keeps annotation modules isolated by kind and within budgets", () => {
+    for (const values of Object.values(annotationModules)) {
+      expect(new Set(values.map((value) => value.annotationKind)).size).toBe(1);
+      expect(auditCorpus(values).errors).toEqual([]);
+    }
+  });
+
+  it("reports near duplicates as editorial warnings without hard failure", () => {
+    const left = entry("near-left", "global", "judgment", "The gate remembers every hand that carried the broken seal.", ["test"]);
+    const right = entry("near-right", "global", "judgment", "The gate remembers every hand that carried a broken seal.", ["test"]);
+    const audit = auditCorpus([left, right]);
+    expect(audit.errors).toEqual([]);
+    expect(audit.warnings.some((value) => value.includes("near duplicate"))).toBe(true);
   });
 });

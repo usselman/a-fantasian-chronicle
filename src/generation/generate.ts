@@ -21,7 +21,7 @@ import {
   shapePassage,
   shortenAtBoundary,
 } from "./realization";
-import { proseCorpus } from "../content/corpus";
+import { isDirectOutputEntry, proseCorpus } from "../content/corpus";
 
 function ornament(
   seed: string,
@@ -70,10 +70,16 @@ export function generateFolio(
     profile,
     rng.fork(`narrative-plan:${plan.variant}`),
   );
+  const includeColophon = rng.fork("colophon-presence").chance(0.25);
+  const authoredColophon = plan.blocks.find((block) => block.type === "colophon");
+  blocks = blocks.filter((block) => block.type !== "colophon");
+  if (includeColophon && authoredColophon) blocks.push(authoredColophon);
+  trace.push(`colophon -> ${includeColophon && authoredColophon ? "present" : "omitted"}`);
   const optionalBeatCount = profile.name === "dense" ? 4 : profile.name === "extended" ? 2 : 0;
   if (optionalBeatCount > 0) {
     const optionalPool = proseCorpus.filter(
       (entry) =>
+        isDirectOutputEntry(entry) &&
         (entry.family === metadata.family || entry.family === "global") &&
         !entry.tags.includes("opening"),
     );
@@ -106,8 +112,13 @@ export function generateFolio(
     world,
     rng.fork(`realizations:${metadata.family}`),
     trace,
-  ).map((block) =>
-    block.type === "paragraph" && block.additions
+  ).map((block) => {
+    if (block.type === "colophon") {
+      const shortened = shortenAtBoundary(block.text, 24);
+      if (shortened.shortened) trace.push(`colophon shortened -> ${block.id}`);
+      return { ...block, text: shortened.text };
+    }
+    return block.type === "paragraph" && block.additions
       ? {
           ...block,
           additions: block.additions.map((addition) => ({
@@ -115,8 +126,8 @@ export function generateFolio(
             text: shortenAtBoundary(addition.text, 12).text,
           })),
         }
-      : block,
-  );
+      : block;
+  });
   const seenProse = new Set<string>();
   blocks = blocks.filter((block) => {
     if (block.type !== "paragraph" && block.type !== "quotation") return true;

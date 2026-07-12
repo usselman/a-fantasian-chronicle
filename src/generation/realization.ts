@@ -1,4 +1,11 @@
-import { annotationCorpus, proseCorpus, type CorpusEntry, type NarrativeRole, type SemanticToken } from "../content/corpus";
+import {
+  annotationCorpus,
+  isDirectOutputEntry,
+  proseCorpus,
+  type CorpusEntry,
+  type NarrativeRole,
+  type SemanticToken,
+} from "../content/corpus";
 import { cleanText, sentence, weightedPick } from "../content/grammar/text";
 import type { FolioWorld } from "../content/entities/types";
 import type { AnnotationEntry, DocumentFamily, ManuscriptBlock } from "./model";
@@ -38,6 +45,7 @@ export const familyNarrativePlans: Partial<Record<DocumentFamily, NarrativePlanT
   commentary: { required: ["interpretation"], optional: ["witness", "correction"], repeatable: ["interpretation"], endings: ["judgment", "ambiguity"] },
   dream: { required: ["ambiguity"], optional: ["witness", "reversal"], repeatable: ["ambiguity"], endings: ["prophecy", "ambiguity"] },
   prophecy: { required: ["prophecy"], optional: ["witness", "reversal"], repeatable: ["prophecy"], endings: ["judgment", "ambiguity"] },
+  myth: { required: ["opening", "action", "consequence"], optional: ["setting", "witness", "reversal", "ambiguity"], repeatable: ["action", "witness"], endings: ["judgment", "ambiguity", "colophon"] },
 };
 export function narrativePlanFor(family: DocumentFamily): NarrativePlanTemplate {
   return familyNarrativePlans[family] ?? defaultNarrativePlan;
@@ -110,7 +118,33 @@ export function rejectCandidate(text: string, maxTokens = 52): string[] {
   if ((text.match(/;/g) ?? []).length > 2) reasons.push("semicolon chain");
   if ((text.match(/[“”"]/g) ?? []).length % 2) reasons.push("unmatched quotation");
   if (/\b(?:the \w+ ){2}the \w+/i.test(text)) reasons.push("short cycle");
-  if (!/[.!?]$/.test(text)) reasons.push("incomplete");
+  const trigrams = words.slice(0, -2).map((_, index) =>
+    words.slice(index, index + 3).join(" ").toLowerCase(),
+  );
+  const trigramPositions = new Map<string, number[]>();
+  trigrams.forEach((trigram, index) => {
+    const positions = trigramPositions.get(trigram) ?? [];
+    positions.push(index);
+    trigramPositions.set(trigram, positions);
+  });
+  const cycling = [...trigramPositions.values()].some((positions) =>
+    positions.some((position, index) => {
+      const firstGap = positions[index + 1] - position;
+      const secondGap = positions[index + 2] - positions[index + 1];
+      return firstGap > 0 && firstGap <= 8 && firstGap === secondGap;
+    }),
+  );
+  const fourgrams = words.slice(0, -3).map((_, index) =>
+    words.slice(index, index + 4).join(" ").toLowerCase(),
+  );
+  const fourgramPositions = new Map<string, number>();
+  const echoed = fourgrams.some((fourgram, index) => {
+    const previous = fourgramPositions.get(fourgram);
+    fourgramPositions.set(fourgram, index);
+    return previous !== undefined && index - previous <= 8;
+  });
+  if (cycling || echoed) reasons.push("repeated n-gram");
+  if (!/[.!?][”’"']?$/.test(text)) reasons.push("incomplete");
   return reasons;
 }
 
@@ -119,16 +153,23 @@ function similarity(a: string, b: string): number {
   const shared = [...left].filter((v) => right.has(v)).length; return shared / Math.max(1, new Set([...left, ...right]).size);
 }
 
-export interface RealizationResult { text: string; mode: "authored" | "compositional" | "markov" | "hybrid"; corpusKey?: string; rejected: string[]; fallback: boolean }
+export interface RealizationResult { text: string; mode: "authored" | "compositional" | "markov" | "hybrid"; corpusKey?: string; sourceIds: readonly string[]; rejected: string[]; fallback: boolean }
 export function realizeText(authored: string, family: DocumentFamily, role: NarrativeRole, world: FolioWorld, rng: Rng): RealizationResult {
   const mode = weightedPick(rng, [{ weight: 45, value: "authored" as const }, { weight: 30, value: "compositional" as const }, { weight: 20, value: "markov" as const }, { weight: 5, value: "hybrid" as const }]);
-  if (mode === "authored") return { text: authored, mode, rejected: [], fallback: false };
+  if (mode === "authored") return { text: authored, mode, sourceIds: [], rejected: [], fallback: false };
   const exact = proseCorpus.filter((e) => e.family === family && e.role === role);
   const global = proseCorpus.filter((e) => e.family === "global" && e.role === role);
-  const pool = exact.length >= 2 ? exact : [...exact, ...global, ...proseCorpus.filter((e) => e.role === role)];
-  if (!pool.length) return { text: authored, mode: "authored", rejected: ["empty corpus"], fallback: true };
+  let pool = exact;
+  if (pool.length < 2) pool = [...exact, ...global];
+  if (pool.length < 2) {
+    const seen = new Set(pool.map((value) => value.id));
+    pool = [...pool, ...proseCorpus.filter((value) => value.role === role && !seen.has(value.id))];
+  }
+  if (!pool.length) return { text: authored, mode: "authored", sourceIds: [], rejected: ["empty corpus"], fallback: true };
   if (mode === "compositional") {
-    const picked = rng.pick(pool); return { text: sentence(bindSemanticTokens(picked.text, world, rng)), mode, corpusKey: `${family}:${role}`, rejected: [], fallback: false };
+    const directPool = pool.filter(isDirectOutputEntry);
+    if (!directPool.length) return { text: authored, mode: "authored", sourceIds: [], rejected: ["no direct-output atoms"], fallback: true };
+    const picked = rng.pick(directPool); return { text: sentence(bindSemanticTokens(picked.text, world, rng)), mode, corpusKey: `${family}:${role}`, sourceIds: [picked.id], rejected: [], fallback: false };
   }
   const authoredEntry: CorpusEntry = { ...pool[0], id: `authored:${family}:${role}`, family, text: authored, requiredSlots: [], optionalSlots: [], weight: 2 };
   const model = trainMarkov([...pool, authoredEntry], 2); const rejected: string[] = [];
@@ -142,12 +183,17 @@ export function realizeText(authored: string, family: DocumentFamily, role: Narr
     const score = novelty * 4 - Math.abs(tokenize(candidate).length - 22) / 22;
     if (!best || score > best.score) best = { text: candidate, score };
   }
-  if (!best) return { text: authored, mode: "authored", corpusKey: `${family}:${role}`, rejected, fallback: true };
+  const sourceIds = pool.map((value) => value.id);
+  if (!best) return { text: authored, mode: "authored", corpusKey: `${family}:${role}`, sourceIds, rejected, fallback: true };
   if (mode === "hybrid") {
     const opening = authored.split(/(?<=[.!?])\s+/)[0];
-    return { text: `${opening} ${best.text}`, mode, corpusKey: `${family}:${role}`, rejected, fallback: false };
+    const hybrid = `${opening} ${best.text}`;
+    const hybridReasons = rejectCandidate(hybrid);
+    if (hybridReasons.length)
+      return { text: authored, mode: "authored", corpusKey: `${family}:${role}`, sourceIds, rejected: [...rejected, ...hybridReasons], fallback: true };
+    return { text: hybrid, mode, corpusKey: `${family}:${role}`, sourceIds, rejected, fallback: false };
   }
-  return { text: best.text, mode, corpusKey: `${family}:${role}`, rejected, fallback: false };
+  return { text: best.text, mode, corpusKey: `${family}:${role}`, sourceIds, rejected, fallback: false };
 }
 
 const annotationLimits: Record<AnnotationEntry["kind"], [number, number]> = {
@@ -171,7 +217,7 @@ export function realizeAnnotation(note: AnnotationEntry, world: FolioWorld, rng:
 export function realizeBlocks(blocks: readonly ManuscriptBlock[], family: DocumentFamily, world: FolioWorld, rng: Rng, trace: string[]): ManuscriptBlock[] {
   const seen = new Set<string>();
   return blocks.map((block, index) => {
-    if (block.type !== "paragraph" && block.type !== "quotation") return block;
+    if (block.type !== "paragraph" && block.type !== "quotation" && block.type !== "colophon") return block;
     const role = roleFor(block, index, blocks.length); const result = realizeText(block.text, family, role, world, rng.fork(`realization:${block.id}`));
     const normalized = sentence(result.text);
     if (seen.has(normalized)) {
@@ -181,7 +227,7 @@ export function realizeBlocks(blocks: readonly ManuscriptBlock[], family: Docume
       return { ...block, text: fallbackText };
     }
     seen.add(normalized);
-    trace.push(`realization ${block.id} -> ${result.mode}; corpus=${result.corpusKey ?? "authored"}; candidates=6; rejected=${result.rejected.length}; fallback=${result.fallback}`);
+    trace.push(`realization ${block.id} -> ${result.mode}; role=${role}; corpus=${result.corpusKey ?? "authored"}; sources=${result.sourceIds.join(",") || "authored"}; candidates=6; rejected=${result.rejected.length}; fallback=${result.fallback}`);
     return { ...block, text: normalized };
   });
 }

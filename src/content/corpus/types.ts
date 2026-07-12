@@ -12,6 +12,8 @@ export type SemanticToken =
   | "<DISPUTE_PARTY_B>" | "<CLAIM_A>" | "<CLAIM_B>" | "<EVIDENCE>"
   | "<STAKES>" | "<TURN>" | "<PRESSURE>";
 
+export type CorpusForm = "complete" | "fragment" | "formula" | "skeleton";
+
 export interface CorpusEntry {
   id: string;
   family: DocumentFamily | "global";
@@ -25,6 +27,7 @@ export interface CorpusEntry {
   requiredSlots: readonly SemanticToken[];
   optionalSlots: readonly SemanticToken[];
   text: string;
+  form: CorpusForm;
   annotationKind?: AnnotationKind;
   minTokens: number;
   maxTokens: number;

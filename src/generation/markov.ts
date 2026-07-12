@@ -15,7 +15,10 @@ export interface MarkovModel { order: 1 | 2 | 3; transitions: Map<string, string
 export function trainMarkov(entries: readonly CorpusEntry[], order: 1 | 2 | 3 = 2): MarkovModel {
   const transitions = new Map<string, string[]>();
   for (const source of entries) for (let weight = 0; weight < (source.weight ?? 1); weight += 1) {
-    const tokens = [...Array(order).fill(START), ...tokenize(source.text), END];
+    const trainingTokens = tokenize(source.text);
+    const tokens = source.form === "fragment" || source.form === "skeleton"
+      ? trainingTokens
+      : [...Array(order).fill(START), ...trainingTokens, END];
     for (let i = order; i < tokens.length; i += 1) {
       const key = tokens.slice(i - order, i).join("\u0001");
       const next = transitions.get(key) ?? [];

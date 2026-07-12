@@ -20,7 +20,7 @@ export function cleanText(text: string): string {
   return text
     .replace(/\s+/g, " ")
     .replace(/\s+([,.;:!?])/g, "$1")
-    .replace(/([,;:])([^\s])/g, "$1 $2")
+    .replace(/([,;:])([^\s”’"'])/g, "$1 $2")
     .replace(/([.!?]){2,}/g, "$1")
     .replace(/,\s*([.!?])/g, "$1")
     .replace(/\bthe the\b/gi, "the")
@@ -47,6 +47,8 @@ export function capitalizeSentence(text: string): string {
 }
 
 export function sentence(text: string, terminal = "."): string {
+  const clean = cleanText(text);
+  if (/[.!?][”’"']?$/.test(clean)) return capitalizeSentence(clean);
   const base = stripTerminal(text);
   return capitalizeSentence(`${base}${terminal}`);
 }

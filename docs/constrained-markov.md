@@ -19,3 +19,22 @@ Run `npm run review:markov -- --count 2` for a read-only batch showing profile, 
 One generated chronicle witness from the review tool reads: “The mark named as dust from the ink stone is clear in one witness and scraped in another.” A generated lament beat reads: “In the season of cedar, the ruler ordered the threshold stone brought to the ford.” The names and objects vary with the current world; these examples are outputs, not fixed display copy.
 
 Markov output remains deliberately modest. A small role corpus may often fall back, verse/list/genealogy realization remains authored, and semantic contradiction detection is heuristic rather than a general reasoner. Add several closely related entries to a role before increasing its Markov weight.
+
+## Curating the literary archive
+
+The corpus is the Chronicle's effective model weight. Prose collections live in `src/content/corpus/prose`, marginal hands live in `src/content/corpus/annotations`, and shared authoring helpers live in `src/content/corpus/helpers.ts`. Every module exports a typed readonly array. Creating a file is not registration: import it into `src/content/corpus/index.ts` and add it to `proseModules` or `annotationModules`, whose values form the public aggregates used by realization.
+
+Use `entry(...)` or `entries(...)` for prose and `note(...)` or `notes(...)` for marginalia. Complete atoms require terminal punctuation and may be selected compositionally. Fragments and skeletons are marked explicitly; they contribute internal transitions during Markov training but receive no start or end states and cannot be selected as standalone output.
+
+Run `npm run review:markov -- --count 2 --coverage` to inspect registered modules, counts by family, role, form, annotation kind, and tag, undertrained pools, structural failures, and near-duplicate editorial warnings.
+
+Treat revision as a living manuscript tradition:
+
+1. Generate a large representative batch.
+2. Read quickly for strong lines, dull transitions, voice bleed, and malformed joins.
+3. Trace successful or weak lines to their source atom IDs in the realization trace.
+4. Promote unexpectedly strong generated lines into the appropriate authored collection.
+5. Rewrite or remove atoms that repeatedly produce weak transitions.
+6. Expand underrepresented families, roles, hands, and rhetorical forms.
+
+Prefer atoms that carry a memorable image, reusable cadence, cultural fact, ambiguity, or family-specific habit. Avoid neutral filler: an atom that teaches no rhythm and implies no world does not belong in the archive.
