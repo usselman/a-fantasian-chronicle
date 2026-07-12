@@ -101,3 +101,29 @@ test("embedded art, fonts, and assets load under the Pages base path", async ({
   });
   expect(failed).toEqual([]);
 });
+
+test("procedural filigree decorates page, block, and inline text safely", async ({
+  page,
+}) => {
+  await page.goto("/a-fantasian-chronicle/?seed=filigree-direct-4");
+  await expect(page.locator(".filigree-page-canvas")).toBeVisible();
+  await expect(page.locator(".filigree-block-canvas")).toBeVisible();
+  await expect(page.locator(".filigree-inline-canvas")).toBeVisible();
+  const canvases = page.locator(".filigree-canvas");
+  await expect(canvases).toHaveCount(3);
+  for (let index = 0; index < 3; index += 1) {
+    await expect(canvases.nth(index)).toHaveAttribute("aria-hidden", "true");
+    expect(
+      await canvases.nth(index).evaluate((node) =>
+        getComputedStyle(node).imageRendering,
+      ),
+    ).toBe("pixelated");
+  }
+  const decoratedText = (await page.locator(".filigree-inline").innerText()).trim();
+  expect(decoratedText.length).toBeGreaterThan(4);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".folio")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});

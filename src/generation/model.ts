@@ -263,6 +263,39 @@ export interface PageArtSpec {
   accessibleDescription: string;
 }
 
+export type FiligreeScope =
+  | "page-frame"
+  | "page-corners"
+  | "block-frame"
+  | "block-corners"
+  | "sentence"
+  | "word";
+
+export type FiligreeComplexity = "simple" | "ornate" | "flourished";
+export type FiligreeMotif =
+  | "vine"
+  | "knot"
+  | "leaf"
+  | "star"
+  | "wave"
+  | "thorn";
+
+export interface FiligreeSpec {
+  id: string;
+  seed: string;
+  scope: FiligreeScope;
+  complexity: FiligreeComplexity;
+  motif: FiligreeMotif;
+  palette: string[];
+  logicalWidth: number;
+  logicalHeight: number;
+  density: number;
+  symmetry: "bilateral" | "radial" | "asymmetric";
+  targetBlockId?: string;
+  textMatch?: string;
+  accessibleDescription: string;
+}
+
 export interface ChaosProfile {
   textualStability: "stable" | "weathered" | "interpolated" | "fractured";
   rhetoricalDensity: number;
@@ -284,6 +317,7 @@ export interface GeneratedFolio {
   hands: HandIdentity[];
   sigils: Record<SigilRole, SigilSpec>;
   pageArt: PageArtSpec;
+  filigree: FiligreeSpec[];
   chaos: ChaosProfile;
   anomalies: ScribalAnomaly[];
   warnings: string[];

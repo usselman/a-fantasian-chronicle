@@ -198,6 +198,22 @@ export function validateSeeds(count: number): ValidationResult {
       failures.push(`${i}: invalid palette`);
     if (Object.keys(folio.sigils).length !== sigilRoles.length)
       failures.push(`${i}: missing sigils`);
+    const filigreeIds = new Set(folio.filigree.map((spec) => spec.id));
+    if (filigreeIds.size !== folio.filigree.length)
+      failures.push(`${i}: duplicate filigree ids`);
+    if (folio.filigree.length > 3)
+      failures.push(`${i}: excessive filigree count`);
+    for (const spec of folio.filigree) {
+      if (spec.palette.length < 2 || spec.logicalWidth < 12 || spec.logicalHeight < 12)
+        failures.push(`${i}: invalid filigree spec ${spec.id}`);
+      if (spec.targetBlockId && !blockIds.has(spec.targetBlockId))
+        failures.push(`${i}: invalid filigree target ${spec.id}`);
+      if (spec.textMatch && spec.targetBlockId) {
+        const target = folio.blocks.find((block) => block.id === spec.targetBlockId);
+        if (!target || !blockText(target).includes(spec.textMatch))
+          failures.push(`${i}: missing filigree text ${spec.id}`);
+      }
+    }
     const paragraphs = folio.blocks
       .filter((block) => block.type === "paragraph")
       .map((block) => block.text);

@@ -22,6 +22,7 @@ import {
   shortenAtBoundary,
 } from "./realization";
 import { isDirectOutputEntry, proseCorpus } from "../content/corpus";
+import { createFiligreePlan } from "./filigree";
 
 function ornament(
   seed: string,
@@ -169,6 +170,10 @@ export function generateFolio(
       if (result.shortened) trace.push(`annotation shortened -> ${note.id}`);
       return result.note;
     });
+  const filigree = createFiligreePlan(seed, metadata, chaos, blocks);
+  trace.push(
+    `filigree -> ${filigree.map((spec) => `${spec.scope}:${spec.complexity}:${spec.motif}`).join(",") || "none"}`,
+  );
   trace.push(`illustration placement -> ${artIndex}`);
   trace.push(`word target -> ${profile.proseWords[0]}-${profile.proseWords[1]}; actual=${proseWordCount(blocks)}`);
   trace.push(`chaos -> ${chaos.textualStability}`);
@@ -206,6 +211,7 @@ export function generateFolio(
     hands,
     sigils,
     pageArt,
+    filigree,
     chaos,
     anomalies,
     warnings: [],

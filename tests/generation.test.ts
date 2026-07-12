@@ -320,6 +320,44 @@ describe("generation", () => {
       .toBeLessThan(paragraphLengths.reduce((a, b) => a + b, 0) / paragraphLengths.length);
   });
 
+  it("generates deterministic filigree across every scope and complexity", () => {
+    const folios = Array.from({ length: 900 }, (_, index) =>
+      generateFolio(`filigree-sample-${index}`, families[index % families.length]),
+    );
+    const scopes = new Set(folios.flatMap((folio) => folio.filigree.map((spec) => spec.scope)));
+    const complexities = new Set(
+      folios.flatMap((folio) => folio.filigree.map((spec) => spec.complexity)),
+    );
+    expect(scopes).toEqual(
+      new Set([
+        "page-frame",
+        "page-corners",
+        "block-frame",
+        "block-corners",
+        "sentence",
+        "word",
+      ]),
+    );
+    expect(complexities).toEqual(new Set(["simple", "flourished", "ornate"]));
+    for (const folio of folios) {
+      expect(folio.filigree.length).toBeLessThanOrEqual(3);
+      const blockIds = new Set(folio.blocks.map((block) => block.id));
+      for (const spec of folio.filigree) {
+        if (spec.targetBlockId) expect(blockIds.has(spec.targetBlockId)).toBe(true);
+        if (spec.textMatch && spec.targetBlockId) {
+          const target = folio.blocks.find((block) => block.id === spec.targetBlockId);
+          const visible =
+            target?.type === "paragraph" ||
+            target?.type === "quotation" ||
+            target?.type === "rubric"
+              ? target.text
+              : "";
+          expect(visible).toContain(spec.textMatch);
+        }
+      }
+    }
+  });
+
   it("imports every registered corpus module into its aggregate", () => {
     expect(proseCorpus).toEqual(Object.values(proseModules).flat());
     expect(annotationCorpus).toEqual(Object.values(annotationModules).flat());

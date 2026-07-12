@@ -203,6 +203,83 @@ a:focus-visible {
   z-index: 1;
 }
 
+.filigree-canvas {
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.filigree-page-canvas {
+  position: absolute;
+  z-index: 2;
+  inset: clamp(0.35rem, 1.2vw, 0.85rem);
+  width: calc(100% - clamp(0.7rem, 2.4vw, 1.7rem));
+  height: calc(100% - clamp(0.7rem, 2.4vw, 1.7rem));
+  opacity: 0.56;
+}
+
+.filigree-page-canvas.complexity-simple {
+  opacity: 0.42;
+}
+
+.filigree-page-canvas.complexity-ornate {
+  opacity: 0.68;
+}
+
+.filigree-block-target {
+  position: relative;
+  isolation: isolate;
+  padding: 1rem 1.25rem;
+  margin-block: 0.35rem 1.15rem;
+  break-inside: avoid;
+}
+
+.filigree-block-target.complexity-simple {
+  padding: 0.75rem 1rem;
+}
+
+.filigree-block-target.complexity-ornate {
+  padding: 1.2rem 1.45rem;
+}
+
+.filigree-block-canvas {
+  position: absolute;
+  z-index: -1;
+  inset: -0.12rem;
+  width: calc(100% + 0.24rem);
+  height: calc(100% + 0.24rem);
+  opacity: 0.62;
+}
+
+.filigree-inline {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.24em 0.52em;
+  margin: 0.08em 0.14em;
+  text-align: initial;
+}
+
+.filigree-inline-canvas {
+  position: absolute;
+  z-index: -1;
+  inset: -0.1em -0.16em;
+  width: calc(100% + 0.32em);
+  height: calc(100% + 0.2em);
+  min-width: 2.2em;
+  opacity: 0.62;
+}
+
+.filigree-word {
+  color: #2f274f;
+  font-weight: 600;
+}
+
+.filigree-sentence {
+  line-height: 1.75;
+}
+
 .folio-header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

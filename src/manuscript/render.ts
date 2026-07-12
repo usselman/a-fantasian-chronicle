@@ -1,8 +1,10 @@
 import { renderPixelArt } from "../art/pixelArt";
+import { renderFiligree } from "../art/filigree";
 import type {
   AnnotationEntry,
   GeneratedFolio,
   HandIdentity,
+  FiligreeSpec,
   ManuscriptBlock,
   SigilRole,
 } from "../generation/model";
@@ -19,6 +21,76 @@ const el = <K extends keyof HTMLElementTagNameMap>(
 
 function text(parent: HTMLElement, value: string): void {
   parent.append(document.createTextNode(value));
+}
+
+function filigreeCanvas(spec: FiligreeSpec, className: string): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.className = `filigree-canvas ${className}`;
+  canvas.dataset.filigreeId = spec.id;
+  canvas.dataset.scope = spec.scope;
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.title = spec.accessibleDescription;
+  renderFiligree(canvas, spec);
+  return canvas;
+}
+
+function inlineFiligree(
+  folio: GeneratedFolio,
+  blockId: string,
+): FiligreeSpec | undefined {
+  return folio.filigree.find(
+    (spec) =>
+      spec.targetBlockId === blockId &&
+      (spec.scope === "sentence" || spec.scope === "word") &&
+      spec.textMatch,
+  );
+}
+
+function decoratedText(
+  parent: HTMLElement,
+  value: string,
+  folio: GeneratedFolio,
+  blockId: string,
+): void {
+  const spec = inlineFiligree(folio, blockId);
+  if (!spec?.textMatch) {
+    text(parent, value);
+    return;
+  }
+  const index = value.indexOf(spec.textMatch);
+  if (index < 0) {
+    text(parent, value);
+    return;
+  }
+  text(parent, value.slice(0, index));
+  const span = el(
+    "span",
+    `filigree-inline filigree-${spec.scope} complexity-${spec.complexity}`,
+  );
+  text(span, spec.textMatch);
+  span.append(filigreeCanvas(spec, "filigree-inline-canvas"));
+  parent.append(span);
+  text(parent, value.slice(index + spec.textMatch.length));
+}
+
+function decorateBlock(
+  element: HTMLElement,
+  blockId: string,
+  folio: GeneratedFolio,
+): HTMLElement {
+  const spec = folio.filigree.find(
+    (candidate) =>
+      candidate.targetBlockId === blockId &&
+      (candidate.scope === "block-frame" || candidate.scope === "block-corners"),
+  );
+  if (!spec) return element;
+  element.classList.add(
+    "filigree-block-target",
+    `filigree-${spec.scope}`,
+    `complexity-${spec.complexity}`,
+  );
+  element.append(filigreeCanvas(spec, "filigree-block-canvas"));
+  return element;
 }
 
 function handStyle(hand: HandIdentity): string {
@@ -60,7 +132,7 @@ function renderParagraph(
   folio: GeneratedFolio,
 ): HTMLElement {
   const p = el("p", block.dropcap ? "manuscript-p dropcap" : "manuscript-p");
-  text(p, block.text);
+  decoratedText(p, block.text, folio, block.id);
   for (const addition of block.additions ?? []) {
     const span = el("span", "inline-addition");
     span.append(sigil(folio, addition.sigilRole, "sigil inline-sigil"));
@@ -104,7 +176,7 @@ function renderBlock(
     case "rubric": {
       const p = el("p", "rubric");
       if (block.sigilRole) p.append(sigil(folio, block.sigilRole), " ");
-      text(p, block.text);
+      decoratedText(p, block.text, folio, block.id);
       return p;
     }
     case "quotation": {
@@ -112,7 +184,7 @@ function renderBlock(
       const cite = el("cite");
       text(cite, block.speaker);
       const p = el("p");
-      text(p, block.text);
+      decoratedText(p, block.text, folio, block.id);
       q.append(cite, p);
       return q;
     }
@@ -210,7 +282,7 @@ function renderHeader(folio: GeneratedFolio): HTMLElement {
   const rubric = el("p", "running-rubric");
   text(
     rubric,
-    `${folio.metadata.family.replace("-", " ")} / ${folio.metadata.region}`,
+    `The ${folio.metadata.family.replace("-", " ")} of ${folio.metadata.region}`,
   );
   header.append(line, folioMark, rubric);
   return header;
@@ -251,8 +323,20 @@ export function renderFolio(folio: GeneratedFolio): HTMLElement {
   const content = el("div", "folio-content");
   const body = el("section", "folio-body");
   body.setAttribute("aria-label", folio.metadata.title);
-  for (const block of folio.blocks) body.append(renderBlock(block, folio));
+  for (const block of folio.blocks)
+    body.append(decorateBlock(renderBlock(block, folio), block.id, folio));
   content.append(renderHeader(folio), body, renderFootnotes(folio));
+  for (const spec of folio.filigree.filter(
+    (candidate) =>
+      candidate.scope === "page-frame" || candidate.scope === "page-corners",
+  )) {
+    article.append(
+      filigreeCanvas(
+        spec,
+        `filigree-page-canvas filigree-${spec.scope} complexity-${spec.complexity}`,
+      ),
+    );
+  }
   article.append(content);
   return article;
 }
