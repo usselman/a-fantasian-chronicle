@@ -1,41 +1,40 @@
 @font-face {
   font-family: "Chronicle Cover Printed";
-  src: url("/a-fantasian-chronicle/assets/fonts/printed/cardinal.ttf")
+  src: url("/assets/fonts/printed/cardinal.ttf")
     format("truetype");
   font-display: swap;
 }
-/*
 @font-face {
   font-family: "Chronicle Printed Alternate";
-  src: url("/a-fantasian-chronicle/assets/fonts/printed/cardinal_alt.ttf") format("truetype");
+  src: url("/assets/fonts/printed/cardinal_alt.ttf") format("truetype");
   font-display: swap;
-} */
+}
 /* generic fonts for printed */
 @font-face {
   font-family: "Chronicle Printed";
-  src: local("Iowan Old Style"), local("Palatino"), local("Georgia"), serif;
+  src: url("/assets/fonts/printed/cardinal.ttf") format("truetype");
   font-display: swap;
 }
 @font-face {
   font-family: "Chronicle Printed Alternate";
-  src: local("Iowan Old Style"), local("Palatino"), local("Georgia"), serif;
+  src: url("/assets/fonts/printed/cardinal_alt.ttf") format("truetype");
   font-display: swap;
 }
 @font-face {
   font-family: "Chronicle Hand Achilles";
-  src: url("/a-fantasian-chronicle/assets/fonts/handwritten/achilles.ttf")
+  src: url("/assets/fonts/handwritten/achilles.ttf")
     format("truetype");
   font-display: swap;
 }
 @font-face {
   font-family: "Chronicle Hand Deigratt";
-  src: url("/a-fantasian-chronicle/assets/fonts/handwritten/deigratt.ttf")
+  src: url("/assets/fonts/handwritten/deigratt.ttf")
     format("truetype");
   font-display: swap;
 }
 @font-face {
   font-family: "Chronicle Hand Gothique";
-  src: url("/a-fantasian-chronicle/assets/fonts/handwritten/gothique.otf")
+  src: url("/assets/fonts/handwritten/gothique.otf")
     format("opentype");
   font-display: swap;
 }
