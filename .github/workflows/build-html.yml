@@ -1,0 +1,86 @@
+name: Build HTML
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load product settings
+        shell: bash
+        run: |
+          set -a
+          source product.env
+          set +a
+          echo "PRODUCT_NAME=$PRODUCT_NAME" >> "$GITHUB_ENV"
+          echo "PRODUCT_SLUG=$PRODUCT_SLUG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ITCH_USER=$ITCH_USER" >> "$GITHUB_ENV"
+          echo "ITCH_GAME=$ITCH_GAME" >> "$GITHUB_ENV"
+          echo "ITCH_CHANNEL_WEB=$ITCH_CHANNEL_WEB" >> "$GITHUB_ENV"
+
+      - name: Set user version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            echo "USER_VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          else
+            echo "USER_VERSION=${VERSION}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build HTML bundle
+        run: npm run build:itch
+
+      - name: Package HTML bundle
+        shell: bash
+        run: |
+          mkdir -p builds
+          HTML_ZIP="builds/${PRODUCT_SLUG}-${USER_VERSION}-html.zip"
+          (cd dist && zip -r "../${HTML_ZIP}" . -x ".DS_Store" "*/.DS_Store")
+          echo "HTML_ZIP=${HTML_ZIP}" >> "$GITHUB_ENV"
+
+      - name: Upload HTML artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PRODUCT_SLUG }}-html
+          path: dist
+
+      - name: Install butler
+        if: ${{ env.BUTLER_API_KEY != '' && env.ITCH_USER != '' && env.ITCH_GAME != '' }}
+        shell: bash
+        run: |
+          curl -fsSL --retry 5 --retry-delay 15 --connect-timeout 30 --max-time 300 \
+            https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default \
+            -o butler.zip
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          echo "$PWD/butler" >> "$GITHUB_PATH"
+
+      - name: Push HTML to itch.io
+        if: ${{ env.BUTLER_API_KEY != '' && env.ITCH_USER != '' && env.ITCH_GAME != '' }}
+        shell: bash
+        run: |
+          butler push "${HTML_ZIP}" "${ITCH_USER}/${ITCH_GAME}:${ITCH_CHANNEL_WEB}" --userversion "${USER_VERSION}"
