@@ -311,6 +311,7 @@ a:focus-visible {
   columns: 2 19rem;
   column-gap: 2.5rem;
   line-height: 1.62;
+  font-family: "Times New Roman", Times, Georgia, serif;
   max-width: 59rem;
   margin: 0 auto;
 }
