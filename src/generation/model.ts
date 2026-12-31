@@ -35,7 +35,7 @@ export interface FolioMetadata {
   reliability: string;
   illustrationFamily: IllustrationFamily;
   scribalTemperament: string;
-  title: string;
+  title?: string;
   folioNumber: string;
 }
 

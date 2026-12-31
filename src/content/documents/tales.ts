@@ -16,13 +16,22 @@ export const parable: Writer = (l) => {
     act,
     effect,
   } = l;
-  const [kind, trouble, question, turn, ending] = pick([
+  const [kind, trouble, question, turn, ending, titles] = pick([
     [
       "the price",
       `A ${trade} at ${site} asked a copper to see ${vessel}. People paid gladly. A girl with no money put her eye to a crack in the wall.`,
       "Has she stolen a whole sight, or only the width of the crack?",
       "The girl held out her empty hand and asked the keeper to look into it for as long as she had looked through the wall.",
       "By dusk the queue was at her hand. The keeper paid a copper to stand in it.",
+      [
+        "A copper for an eyeful",
+        "How wide is a sight?",
+        "The girl at the crack in the wall",
+        `What the ${trade} charged for looking`,
+        `A hole in the wall at ${site}`,
+        `${other} on the price of seeing`,
+        `Who paid to see ${vessel}?`,
+      ],
     ],
     [
       "division",
@@ -30,6 +39,15 @@ export const parable: Writer = (l) => {
       "Which half shall we give to our sister?",
       "Their sister took the saw and cut the water clock in two. All afternoon the brothers tried to gather up her share of time.",
       "Only when the ground was dry did they notice what she had taken.",
+      [
+        "Half by weight, half by time",
+        "An inheritance of water",
+        "What fell to the sister?",
+        "The saw and the water clock",
+        `How two sons divided ${vessel}`,
+        `The heirs of ${place}`,
+        `Three shares in ${vessel}`,
+      ],
     ],
     [
       "the loan",
@@ -37,6 +55,15 @@ export const parable: Writer = (l) => {
       "Will you lend me the mother once more?",
       "A month passed. The neighbor came to collect. The borrower came out in mourning clothes and invited the neighbor in to weep.",
       "The neighbor who had believed in the birth was bitterly offended at the death.",
+      [
+        "On lending a mother twice",
+        `What was born in the house of the ${trade}?`,
+        `How ${vessel} bore a child`,
+        "A neighbor in mourning",
+        `The ${trade} and the credulous lender`,
+        `What came home with ${vessel}?`,
+        `Who weeps for ${vessel}?`,
+      ],
     ],
     [
       "the copy",
@@ -44,6 +71,15 @@ export const parable: Writer = (l) => {
       "May I first make one more?",
       "The worker spent the night making a thing so clumsy that every eye went straight to it. The ruler alone looked anxiously at another.",
       "By then the worker knew where to put both hands.",
+      [
+        "One more likeness",
+        "Which of the thirteen?",
+        `The ${trade} at court`,
+        `How a ${trade} kept both hands`,
+        "The ruler’s eye",
+        `Twelve copies of ${vessel}`,
+        `Which hand will the ${trade} lose?`,
+      ],
     ],
     [
       "safekeeping",
@@ -51,6 +87,15 @@ export const parable: Writer = (l) => {
       "How did you know where to dig?",
       "The thief showed the keeper a narrow path of beaten earth, clear as a finger drawn through flour.",
       "For the first time the keeper went home by a different road.",
+      [
+        "A road made in secret",
+        "Who showed the thief?",
+        `How to hide ${vessel}`,
+        `The ${trade} who walked by night`,
+        `Under ${site}`,
+        `The thief and the ${trade}`,
+        `Footsteps in ${place}`,
+      ],
     ],
     [
       "mercy",
@@ -58,6 +103,15 @@ export const parable: Writer = (l) => {
       "If I give it back, what will I carry home to my children?",
       "The pursuer went back to the sanctuary, took the bread set before the holy image and broke it into as many pieces as the man had children.",
       "Next morning the image had crumbs in the corners of its mouth.",
+      [
+        "Crumbs",
+        "Under the fig tree",
+        "Who fed the image?",
+        `The ${trade} and the hungry man`,
+        `How ${vessel} came to be stolen`,
+        `Bread from ${site}`,
+        `A theft in ${place}`,
+      ],
     ],
     [
       "the two roads",
@@ -65,6 +119,15 @@ export const parable: Writer = (l) => {
       "Have you never heard of the little bridge?",
       "At each house on the longer road someone came out to walk beside the stranger. At the last house they lifted the tired traveler onto their shoulders.",
       "Those who took the bridge arrived early enough to see the procession and turned back to join it.",
+      [
+        "Which road is shorter?",
+        "The bridge and the procession",
+        `A blind guide to ${place}`,
+        `The long way to ${site}`,
+        `How a ${trade} learned the way`,
+        `Two roads through ${place}`,
+        "Those who arrived first",
+      ],
     ],
     [
       "the pupil",
@@ -72,8 +135,18 @@ export const parable: Writer = (l) => {
       "Whose hand shall I dust away last?",
       "The teacher examined the polished surface. There, in the one dull place, was the small print of the hand that had steadied the work.",
       "There was no answer. The teacher took the rag and held out the other hand.",
+      [
+        "Seven years with a rag",
+        "Whose hand shall I dust away last?",
+        `The ${trade} and the silent pupil`,
+        `A handprint on ${vessel}`,
+        "The eighth year",
+        `Who taught the ${trade}?`,
+        `How to polish ${vessel}`,
+      ],
     ],
-  ]);
+  ] as const);
+  l.meta.title = l.heading(titles);
   p(
     pick([
       `Once in ${place}, where they say that ${sign}, a child asked ${other} what a holy thing was worth. This was the story told in reply.`,
@@ -129,43 +202,109 @@ export const myth: Writer = (l) => {
     trace,
     hour,
   } = l;
-  const [origin, beginning, remnant] = pick([
+  const power = "the " + invocation.toLowerCase();
+  const object = vessel[0].toUpperCase() + vessel.slice(1);
+  const [origin, beginning, remnant, titles] = pick([
     [
       "distance",
       "In the first age all things touched. The lip of the wolf rested against the flank of the lamb. No one could lift a hand to bless a child without moving the stars.",
       "That was the first space between things. Birds were made to cross it, and afterward prayers.",
+      [
+        "The width of a prayer",
+        "Before anything was far away",
+        "Why birds must fly",
+        `How ${vessel} made room for the world`,
+        `The ${invocation.toLowerCase()} parts the stars`,
+        `The first distance, as told in ${place}`,
+        `${object} between wolf and lamb`,
+      ],
     ],
     [
       "sleep",
       "In the beginning the eye stayed open. The dead went on seeing the faces bent over them and the living could find no privacy for grief.",
       "Then the first lid came down like the soft wing of a moth. For the length of a dream the dead were alone.",
+      [
+        "The first eyelid",
+        "Who closed the eyes of the dead?",
+        "Before the dead could sleep",
+        `How ${power} gave us sleep`,
+        `The ${invocation.toLowerCase()} and the sleepless dead`,
+        `Sleep comes to ${place}`,
+        `Of ${vessel} and a moth’s wing`,
+      ],
     ],
     [
       "echo",
       "The first word was so heavy that it fell where it was spoken. The plains were deep in the cries of women in labor. A man might break his toe against a curse.",
       "Speech grew light and flew up into the hills. Even now a mountain will sometimes drop a word at your feet.",
+      [
+        "When a word could break a bone",
+        "Why the hills answer",
+        "The weight of a curse",
+        `How ${power} set speech free`,
+        `The first echo in ${place}`,
+        `${object} and the weight of words`,
+        `Who taught the hills of ${place} to speak?`,
+      ],
     ],
     [
       "tides",
       "The sea was still a tame thing then. It lay along the feet of the first woman and followed her from room to room like a blue dog.",
       "Twice each day the sea still comes up to the threshold, sniffs at the stone and goes away.",
+      [
+        "A blue dog",
+        "When the sea lived indoors",
+        "Why does the sea come back?",
+        `The tides of ${place}`,
+        `The ${invocation.toLowerCase()} and the tame sea`,
+        `How ${vessel} taught the sea to leave`,
+        `The first woman of ${place}`,
+      ],
     ],
     [
       "night",
       "There were two suns, and each rose as the other set. The fruit grew fat and split and filled again. There was no hour in which a seed might be alone.",
       "One sun went down into the seed. To this day a shoot breaks the earth with its head bent under the light.",
+      [
+        "Where is the other sun?",
+        "The seed that held the day",
+        "Before the world grew dark",
+        `Night falls on ${place}`,
+        `How ${power} hid a sun`,
+        `${object} and the two suns`,
+        `The lost sun of ${place}`,
+      ],
     ],
     [
       "forgetting",
       "In the youth of the world every child was born knowing all the days to come. The midwives caught them in silence. Nobody had the heart to begin.",
       "Now a thumb is drawn across the lips of each child before birth. The little valley above the mouth is all that remains of the road ahead.",
+      [
+        "What the newborn knew",
+        "The valley above the mouth",
+        "Why we forget tomorrow",
+        `How ${power} spared the children`,
+        `Of ${vessel} and the unborn`,
+        `The silent midwives of ${place}`,
+        `How the future was lost at ${place}`,
+      ],
     ],
     [
       "shadows",
       "Nothing had a shadow. A tree could give fruit and timber but the traveler went on past it in the heat. All things were lonely in their exact outlines.",
       "A cool dark likeness slipped out from under each creature and lay down beside it. The traveler turned back.",
+      [
+        "The first shade",
+        "Why a tree has a twin",
+        "Where did the traveler rest?",
+        `The ${invocation.toLowerCase()} doubles the world`,
+        `How ${vessel} gave the tree a shadow`,
+        `The second tree of ${place}`,
+        `Shade comes to ${place}`,
+      ],
     ],
-  ]);
+  ] as const);
+  l.meta.title = l.heading(titles);
   p(beginning);
   p(
     pick([

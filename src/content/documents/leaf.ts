@@ -131,6 +131,8 @@ export function leaf(
     "the salt gate",
   ]);
   const blocks: ManuscriptBlock[] = [];
+  // Headings are optional. Editing one must never change the story it names.
+  const heading = createRng(meta.seed + ":heading:" + meta.family);
   const id = () => "leaf-" + (blocks.length + 1);
   const p = (text: string) =>
     blocks.push({ type: "paragraph", id: id(), text, dropcap: !blocks.length });
@@ -175,6 +177,7 @@ export function leaf(
     meta,
     world,
     blocks,
+    heading: heading.pick,
     p,
     rubric,
     quote,

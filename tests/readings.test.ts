@@ -12,7 +12,7 @@ it("keeps the same witness, people, place and emblem across readings", () => {
     const dream = generateFolio(seed, "dream");
     const hymn = generateFolio(seed, "hymn");
     const letter = generateFolio(seed, "epistle");
-    const source = mysteries.find((m) => m.name === page.metadata.title)!;
+    const source = mysteries.find((m) => m.vessel === page.metadata.focus)!;
     const sign = [source.sign, rivals[source.vessel].sign].find((line) =>
       dream.blocks.some((b) => b.type === "paragraph" && b.text.includes(line)),
     );
@@ -29,6 +29,26 @@ it("keeps the same witness, people, place and emblem across readings", () => {
     }
   }
   expect(seen.size).toBe(mysteries.length * 2);
+});
+
+it("draws varied headings only for tales and hymns", () => {
+  for (const family of families) {
+    if (!["myth", "parable", "hymn"].includes(family)) {
+      expect(generateFolio("plain", family).metadata.title).toBeUndefined();
+      continue;
+    }
+    const titles = new Set<string>();
+    for (let i = 0; i < 150; i++) {
+      const { title } = generateFolio("heading-" + i, family).metadata;
+      expect(title).toMatch(/^[A-Z]/);
+      expect(title).not.toMatch(/undefined|\$\{|\s{2}/);
+      titles.add(title!);
+    }
+    expect(titles.size, family).toBeGreaterThan(85);
+    expect([...titles].some((t) => t.endsWith("?"))).toBe(true);
+    expect([...titles].some((t) => t.split(" ").length <= 4)).toBe(true);
+    expect([...titles].some((t) => t.split(" ").length >= 7)).toBe(true);
+  }
 });
 
 it("protects every form's core structure and substantial reading length", () => {

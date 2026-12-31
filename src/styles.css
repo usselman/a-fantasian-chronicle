@@ -84,6 +84,19 @@ a:focus-visible {
   background: radial-gradient(circle at top, #2b2118, var(--soot));
 }
 
+/* The viewport and controls set the sheet size, independent of the reading. */
+.app-shell:not(.is-cover) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100svh;
+  min-height: 36rem;
+  padding-bottom: 0;
+}
+.app-shell:not(.is-cover) .stage {
+  grid-template-rows: minmax(0, 54rem) auto;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -91,6 +104,9 @@ a:focus-visible {
   justify-content: center;
   margin: 0 auto 1rem;
   max-width: 68rem;
+}
+.controls select:last-child {
+  width: 10.5rem;
 }
 
 .controls button,
@@ -180,17 +196,33 @@ a:focus-visible {
   position: relative;
   isolation: isolate;
   width: min(100%, 63rem);
-  padding: clamp(2rem, 5vw, 4rem);
+  height: 100%;
+  padding: clamp(1.75rem, 4svh, 3rem) 0;
   background: #f5ebd1;
   overflow: hidden;
-  outline: none;
-  font-size: clamp(1.16rem, 1.64vw, 1.33rem);
   overflow-wrap: anywhere;
 }
 
 .folio-content {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: 0.25rem clamp(2rem, 5vw, 4rem);
+  scrollbar-width: thin;
+  scrollbar-color: #a68b5d transparent;
+}
+.folio:has(.folio-content:focus-visible) {
+  outline: 1px solid var(--ochre);
+  outline-offset: 2px;
+}
+.folio-content:focus-visible {
+  outline: none;
+}
+.folio-content > * {
+  flex: none;
 }
 
 .filigree-canvas {
@@ -240,11 +272,15 @@ a:focus-visible {
 
 .folio-header {
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 1rem;
   margin-bottom: 1rem;
-  padding-bottom: 0.9rem;
+}
+@media (min-width: 721px) {
+  .folio-header:has(.folio-title) {
+    grid-template-columns: 1fr 2fr 1fr;
+  }
 }
 
 .folio-mark-line {
@@ -263,10 +299,14 @@ a:focus-visible {
 .folio-title {
   margin: 0;
   text-align: center;
+  text-wrap: balance;
   font:
     400 clamp(1.75rem, 2.5vw, 2.2rem) / 1.2 "Chronicle Cover Printed",
     serif;
   color: var(--rubric);
+}
+.folio-title.verse-title {
+  font: italic clamp(1.35rem, 2vw, 1.65rem) / 1.15 "Chronicle Printed", serif;
 }
 .running-rubric {
   font-size: 0.94em;
@@ -277,6 +317,8 @@ a:focus-visible {
 }
 
 .folio-body {
+  width: 100%;
+  font-size: 1rem;
   columns: 2 19rem;
   column-gap: 2.5rem;
   line-height: 1.46;
@@ -399,16 +441,15 @@ ul.clause-list {
   text-decoration: none;
 }
 .footnote-region {
-  column-span: all;
-  margin-top: 1.4rem;
-  padding-top: 0.55rem;
-  font-size: 1.24rem;
-  line-height: 1.6;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.45;
 }
 .footnote-rule {
   height: 1px;
   width: 38%;
-  margin-bottom: 0.9rem;
+  margin-bottom: 0.4rem;
   background: var(--rubric);
   opacity: 0.55;
 }
@@ -422,13 +463,13 @@ ul.clause-list {
 .footnote-entry {
   overflow-wrap: anywhere;
   max-inline-size: 100%;
-  margin: 0.35rem 0;
+  margin: 0.2rem 0;
   padding-left: 1.2rem;
   text-indent: -1.2rem;
 }
 .colophon {
   column-span: all;
-  margin-top: 1rem;
+  margin-top: 0.5rem;
   padding-top: 0.45rem;
   border-top: 1px solid rgba(80, 58, 30, 0.25);
 }
@@ -494,16 +535,14 @@ ul.clause-list {
   .app-shell {
     padding: 0.5rem;
   }
-  .folio {
-    padding: 2.15rem 1.55rem;
+  .folio-content {
+    padding-inline: 1.55rem;
   }
   .folio-body {
     columns: 1;
   }
   .folio-header {
-    grid-template-columns: auto 1fr;
     gap: 0.45rem;
-    padding-bottom: 0.75rem;
   }
   .folio-title {
     grid-row: 2;
@@ -522,6 +561,9 @@ ul.clause-list {
     padding: 0.48rem 0.55rem;
     max-width: 100%;
   }
+  .controls select:last-child {
+    width: 7.5rem;
+  }
 
   .folio .filigree-page-canvas {
     opacity: 0.32;
@@ -535,11 +577,9 @@ ul.clause-list {
   @keyframes ink-settle {
     from {
       opacity: 0.72;
-      transform: translateY(4px);
     }
     to {
       opacity: 1;
-      transform: none;
     }
   }
 }

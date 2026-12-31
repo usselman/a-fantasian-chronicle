@@ -22,6 +22,8 @@ The sign must be a lower-case past-tense clause that can follow both “when” 
 
 Choose a stable movement name for the return value. Use the short, long and dense flags to vary how much of the event is witnessed. Never put the only request, answer or reversal behind a length flag. Keep at least one paragraph or stanza for the annotator. The annotation pass finds the sign or the object in the actual text and links a witness to that passage.
 
+Only myths, parables and hymns carry a separate title. Keep each set of possible titles with its plot or choir and choose one with `l.heading`. That draw is independent of the story, so editing a title leaves the reading intact. Other forms open directly or carry their own rubric, such as the dedication of a lament. The mystery’s name still identifies the observance in a calendar.
+
 ## Reading aloud
 
 These commands compare three versions of one event. Omit `--exact` and add `--count 10` to read ten different events in a single form.

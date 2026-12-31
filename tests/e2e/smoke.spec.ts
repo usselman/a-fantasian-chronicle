@@ -52,7 +52,7 @@ test("footnote sigils are linked and handwritten", async ({ page }) => {
   await expect(marker).toBeVisible();
   await marker.focus();
   await marker.press("Enter");
-  await expect(page.locator(".footnote-entry").first()).toBeVisible();
+  await expect(page.locator(".footnote-entry").first()).toBeInViewport();
   const font = await page
     .locator(".footnote-entry")
     .first()
@@ -60,6 +60,7 @@ test("footnote sigils are linked and handwritten", async ({ page }) => {
   expect(font).toContain("Chronicle Hand");
   await page.locator(".note-return").first().press("Enter");
   await expect(marker).toBeFocused();
+  await expect(marker).toBeInViewport();
   const visible = await page.locator(".folio").innerText();
   expect(visible).not.toMatch(
     /Later hand:|Judgment:|Green hand:|Dubious:|Habitat:|Use:|Sign:|Reliability:|copied by/,
@@ -135,13 +136,15 @@ test("reading one mystery in another form survives links and recent history", as
 }) => {
   await page.goto("/a-fantasian-chronicle/?seed=reading-3&family=epistle");
   const letter = await page.locator(".folio-body").innerText();
-  const title = await page.locator(".folio-title").innerText();
+  await expect(page.locator(".folio-title")).toHaveCount(0);
+  await expect(page.getByRole("article")).toHaveAccessibleName(/epistle, folio /);
   const emblem = await page
     .locator(".folio-art canvas")
     .getAttribute("aria-label");
   const form = page.getByRole("combobox", { name: "Document family" });
   await form.selectOption("hymn");
-  await expect(page.locator(".folio-title")).toHaveText(title);
+  const title = await page.locator(".folio-title").innerText();
+  expect(title.length).toBeGreaterThan(0);
   await expect(page.locator(".folio-art canvas")).toHaveAttribute(
     "aria-label",
     emblem!,
@@ -151,8 +154,10 @@ test("reading one mystery in another form survives links and recent history", as
   expect(new URL(page.url()).searchParams.get("family")).toBe("hymn");
   await page.getByRole("combobox", { name: "Recent folios" }).selectOption("1");
   expect(await page.locator(".folio-body").innerText()).toBe(letter);
+  await expect(page.locator(".folio-title")).toHaveCount(0);
   await form.selectOption("hymn");
   await page.reload();
+  await expect(page.locator(".folio-title")).toHaveText(title);
   expect(await page.locator(".folio-body").innerText()).toBe(hymn);
   await expect(form).toHaveValue("hymn");
   await page.getByRole("button", { name: "Cover", exact: true }).click();
@@ -160,8 +165,11 @@ test("reading one mystery in another form survives links and recent history", as
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("paper stays unruled and all forms fit the viewport", async ({ page }) => {
+test("paper stays unruled and the same size across all forms", async ({ page }) => {
   await page.goto("/a-fantasian-chronicle/?seed=paper");
+  await page.evaluate(() => document.fonts.ready);
+  const sheet = await page.locator(".folio").boundingBox();
+  await expect(page.locator(".folio-body")).toHaveCSS("font-size", "16px");
   const form = page.getByRole("combobox", { name: "Document family" });
   const options = await form
     .locator("option")
@@ -173,17 +181,37 @@ test("paper stays unruled and all forms fit the viewport", async ({ page }) => {
     await expect(page.locator(".folio")).toBeVisible();
     const layout = await page.locator(".folio").evaluate(async (node) => {
       await document.fonts.ready;
+      const content = node.querySelector(".folio-content")!;
       return {
         surface: getComputedStyle(node).backgroundImage,
         overflow: Math.max(
           node.scrollWidth - node.clientWidth,
+          content.scrollWidth - content.clientWidth,
           document.documentElement.scrollWidth - innerWidth,
         ),
       };
     });
+    expect(await page.locator(".folio").boundingBox(), family!).toEqual(sheet);
     expect(layout.surface).not.toContain("repeating-");
     expect(layout.overflow, family!).toBeLessThanOrEqual(1);
   }
+});
+
+test("long readings scroll to the notes inside the sheet", async ({ page }) => {
+  await page.goto("/a-fantasian-chronicle/?seed=reading-3&family=hymn");
+  const content = page.locator(".folio-content");
+  await expect(content).toBeFocused();
+  await page.evaluate(() => document.fonts.ready);
+  const sheet = await page.locator(".folio").boundingBox();
+  const lastNote = page.locator(".footnote-entry").last();
+  await expect(lastNote).toBeAttached();
+  await expect(lastNote).not.toBeInViewport();
+  await page.keyboard.press("End");
+  await expect(lastNote).toBeInViewport();
+  expect(await page.locator(".folio").boundingBox()).toEqual(sheet);
+  await page.getByRole("button", { name: "Next random page" }).click();
+  await expect(content).toHaveJSProperty("scrollTop", 0);
+  expect(await page.locator(".folio").boundingBox()).toEqual(sheet);
 });
 
 test("the vector binding opens to a seeded, mirrored pixel glyph", async ({

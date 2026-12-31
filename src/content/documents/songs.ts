@@ -17,48 +17,121 @@ export const hymn: Writer = (l) => {
     trade,
     season,
   } = l;
-  const [choir, call, reply] = pick([
+  const [choir, call, reply, titles] = pick([
     [
       "At the opening of the gates",
       "Draw back the bolt, draw back the bone,",
       "The hinge of the heart is singing.",
+      [
+        "Draw back the bone",
+        "Who sings in the hinge?",
+        `Open, ${place}`,
+        `${invocation}, let us in`,
+        `The gate song of ${place}`,
+        `Unbar the gates at ${hour}`,
+        `Hear the hinge, ${invocation}`,
+      ],
     ],
     [
       "For two choirs across water",
       "What do you see on the farther bank?",
       "Our mouths on the lips of the river.",
+      [
+        "On the lips of the river",
+        "Who answers from the bank?",
+        `Two shores of ${place}`,
+        `Across the water, ${invocation}`,
+        `The boat song of ${place}`,
+        `Water music for ${vessel}`,
+        `Our voices meet at ${hour}`,
+      ],
     ],
     [
       "While the novices are washed",
       "Whose is the hair in the teeth of the comb?",
       "Ours is the head that bows.",
+      [
+        "Hair in the teeth of the comb",
+        "Ours is the head that bows",
+        `Wash us, ${invocation}`,
+        `The first washing at ${place}`,
+        `Novices of ${place}, bow down`,
+        `Over ${vessel}, a blessing`,
+        `At ${site} we are made clean`,
+      ],
     ],
     [
       "At the lifting of the bier",
       "How shall we carry the weight of a name?",
       "Shoulder to shoulder, singing.",
+      [
+        "Shoulder to shoulder",
+        "How heavy is a name?",
+        `Lift with us, ${invocation}`,
+        `The bearers of ${place}`,
+        `A name carried through ${place}`,
+        `Raise ${vessel} high`,
+        `From ${site} we bear you`,
+      ],
     ],
     [
       "For the last watch",
       "Who keeps a light in the hills of sleep?",
       "One who has never closed an eye.",
+      [
+        "In the hills of sleep",
+        "Whose eye stays open?",
+        `Keep watch, ${invocation}`,
+        `One light over ${place}`,
+        `The wakeful ones of ${place}`,
+        `Vigil beside ${vessel}`,
+        `Till ${hour}`,
+      ],
     ],
     [
       "When the bread is broken",
       "Where does the knife divide the world?",
       "Here in the hollow of a loaf.",
+      [
+        "In the hollow of a loaf",
+        "Where does the knife divide the world?",
+        `Break bread, ${invocation}`,
+        `The common loaf of ${place}`,
+        `A portion for ${place}`,
+        `Set ${vessel} among us`,
+        `Bread for ${season}`,
+      ],
     ],
     [
       "At the return of the boats",
       "Haul on the rope of the morning star,",
       "The far deep comes in hand over hand.",
+      [
+        "Hand over hand",
+        "Haul on the morning star",
+        `Bring us in, ${invocation}`,
+        `Landfall at ${place}`,
+        `${place}, receive your own`,
+        `Bring ${vessel} ashore`,
+        `The boats come home at ${hour}`,
+      ],
     ],
     [
       "For the bare feet of the dancers",
       "Strike from the stone a sound of wings,",
       "A little dust goes up in glory.",
+      [
+        "A little dust goes up in glory",
+        "Wings in the stone",
+        `Turn with us, ${invocation}`,
+        `The bare feet of ${place}`,
+        `${place}, strike the ground`,
+        `We circle ${vessel}`,
+        `At ${site}, a dance`,
+      ],
     ],
-  ]);
+  ] as const);
+  l.meta.title = l.heading(titles);
   const alternating = l.chance(0.5);
   rubric(choir, "feast");
   verse(
@@ -238,7 +311,7 @@ export const lament: Writer = (l) => {
     trace,
     invocation,
   } = l;
-  const [loss, first, last, response] = pick([
+  const [loss, first, last, response, dedications] = pick([
     [
       "The little swimmer",
       [
@@ -252,6 +325,11 @@ export const lament: Writer = (l) => {
         "A water beetle starts the circles.",
       ],
       "Come up for air, my love.",
+      [
+        "For a child taken by the river",
+        "On emptying a pair of sandals",
+        `For the drowned child of ${place}`,
+      ],
     ],
     [
       "Brother gone to war",
@@ -263,6 +341,11 @@ export const lament: Writer = (l) => {
       ],
       ["A white thing clicks against the rim.", "For half a breath you laugh."],
       "There is a gap in every rank.",
+      [
+        "Sung over the evening sieve",
+        "For a brother under arms",
+        `For one missing from the ranks of ${place}`,
+      ],
     ],
     [
       "The abandoned city",
@@ -274,6 +357,11 @@ export const lament: Writer = (l) => {
       ],
       ["On a hot wall far from home", "A small green throat goes beating."],
       "Where is the shade of my door?",
+      [
+        "On the removal of the stones",
+        `After the fall of ${place}`,
+        `For the little lizards of ${place}`,
+      ],
     ],
     [
       "A mother’s hands",
@@ -288,6 +376,11 @@ export const lament: Writer = (l) => {
         "I dare not let my fingers go.",
       ],
       "Mother, do the other side.",
+      [
+        "While the daughter braids her hair",
+        "For the mother who died young",
+        "On outliving one’s mother",
+      ],
     ],
     [
       "The lost tongue",
@@ -299,6 +392,11 @@ export const lament: Writer = (l) => {
       ],
       ["A wind has risen from the south.", "I know it as one knows a face."],
       "Say it once for me.",
+      [
+        "At the burial of a language",
+        `For the last speaker in ${place}`,
+        "On the twelve winds of autumn",
+      ],
     ],
     [
       "At the loom",
@@ -313,6 +411,11 @@ export const lament: Writer = (l) => {
         "Something moved from side to side.",
       ],
       "Who will finish the running?",
+      [
+        "For the weaver who left the deer unfinished",
+        "On cutting down the cloth",
+        `The unfinished hunt of ${place}`,
+      ],
     ],
     [
       "After the fever",
@@ -324,9 +427,14 @@ export const lament: Writer = (l) => {
       ],
       ["In one the moon is still.", "In one it trembles."],
       "Cool now, cool now.",
+      [
+        "For the empty bed",
+        "On setting out water",
+        `Two cups at ${hour}`,
+      ],
     ],
   ]);
-  rubric(loss, "person");
+  rubric(l.heading([loss, ...dedications]), "person");
   verse(first, response);
   if (!l.short)
     verse(

@@ -123,14 +123,15 @@ export function mountApp(root: HTMLElement): void {
       // Choose the URL seed here. Reading any given URL stays history-independent.
       if (!requestedSeed) {
         const repeats = (page: GeneratedFolio) =>
-          state.recent
-            .slice(0, 4)
-            .some(
-              (previous) =>
-                previous.metadata.title === page.metadata.title ||
-                (previous.metadata.family === page.metadata.family &&
-                  previous.variant === page.variant),
-            );
+          state.recent.some(
+            (previous, index) =>
+              (page.metadata.title !== undefined &&
+                previous.metadata.title === page.metadata.title) ||
+              (index < 4 &&
+                (previous.metadata.focus === page.metadata.focus ||
+                  (previous.metadata.family === page.metadata.family &&
+                    previous.variant === page.variant))),
+          );
         for (let tries = 0; tries < 8 && repeats(folio); tries++) {
           folio = generateFolio(newSeed(), forced);
         }
@@ -158,7 +159,7 @@ export function mountApp(root: HTMLElement): void {
       );
       status.textContent = `Opened folio ${folio.metadata.folioNumber}, ${folio.metadata.family}.`;
       stage
-        .querySelector<HTMLElement>(".folio")
+        .querySelector<HTMLElement>(".folio-content")
         ?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     } catch (error) {

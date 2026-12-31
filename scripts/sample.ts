@@ -57,7 +57,7 @@ for (let i = 0; i < count; i += 1) {
   if (json) {
     console.log(JSON.stringify(folio, null, 2));
   } else {
-    console.log(`\n${folio.metadata.title} (${folio.metadata.seed})`);
+    console.log(`\n${folio.metadata.title ?? selected} (${folio.metadata.seed})`);
     if (showPlan) console.log(`Plan: ${folio.trace.join(" | ")}`);
     if (showLanguage) {
       console.log(

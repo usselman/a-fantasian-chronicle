@@ -58,7 +58,6 @@ export function generateFolio(
     createRng(seed + ":form:" + metadata.family),
   );
   const { blocks, annotations } = plan;
-  metadata.title = plan.mystery;
   metadata.focus = plan.vessel;
   const pageArt = createPageArt(seed, metadata, chaos);
   trace.push(

@@ -277,8 +277,6 @@ function renderHeader(folio: GeneratedFolio): HTMLElement {
     sigil(folio, "date"),
     sigil(folio, "place"),
   );
-  const title = el("h1", "folio-title");
-  text(title, folio.metadata.title);
   const folioMark = el("span", "folio-mark");
   text(folioMark, folio.metadata.folioNumber);
   const rubric = el("p", "running-rubric");
@@ -287,7 +285,16 @@ function renderHeader(folio: GeneratedFolio): HTMLElement {
     `${folio.metadata.family.replace("-", " ")} · ${folio.world.primaryPlace.root}`,
   );
   line.append(folioMark);
-  header.append(line, title, rubric);
+  header.append(line);
+  const title = folio.metadata.title;
+  if (title) {
+    const heading = el("h1", "folio-title");
+    if (title.length > 26 || title.endsWith("?"))
+      heading.classList.add("verse-title");
+    text(heading, title);
+    header.append(heading);
+  }
+  header.append(rubric);
   return header;
 }
 
@@ -316,16 +323,19 @@ function renderFootnotes(folio: GeneratedFolio): HTMLElement {
 }
 
 export function renderFolio(folio: GeneratedFolio): HTMLElement {
-  const article = el(
-    "article",
+  const sheet = el(
+    "div",
     `folio family-${folio.metadata.family} density-${folio.pageArt.density}`,
   );
-  article.dataset.seed = folio.metadata.seed;
-  article.tabIndex = -1;
-  article.setAttribute("aria-label", folio.metadata.title);
-  const content = el("div", "folio-content");
+  sheet.dataset.seed = folio.metadata.seed;
+  const content = el("article", "folio-content");
+  content.tabIndex = 0;
+  content.setAttribute(
+    "aria-label",
+    folio.metadata.title ??
+      `${folio.metadata.family.replace("-", " ")}, folio ${folio.metadata.folioNumber}`,
+  );
   const body = el("section", "folio-body");
-  body.setAttribute("aria-label", folio.metadata.title);
   for (const block of folio.blocks)
     body.append(decorateBlock(renderBlock(block, folio), block.id, folio));
   content.append(renderHeader(folio), body, renderFootnotes(folio));
@@ -333,13 +343,13 @@ export function renderFolio(folio: GeneratedFolio): HTMLElement {
     (candidate) =>
       candidate.scope === "page-frame" || candidate.scope === "page-corners",
   )) {
-    article.append(
+    sheet.append(
       filigreeCanvas(
         spec,
         `filigree-page-canvas filigree-${spec.scope} complexity-${spec.complexity}`,
       ),
     );
   }
-  article.append(content);
-  return article;
+  sheet.append(content);
+  return sheet;
 }

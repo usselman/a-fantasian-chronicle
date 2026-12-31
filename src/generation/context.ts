@@ -58,7 +58,6 @@ export function createContext(
       "irritated by cold ink",
       "devotional but suspicious",
     ]),
-    title: "",
     folioNumber: `${rng.int(4, 388)}${rng.chance(0.5) ? "r" : "v"}`,
   };
   return { metadata, world: folioWorld };
