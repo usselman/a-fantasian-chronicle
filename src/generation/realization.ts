@@ -1,5 +1,4 @@
 import {
-  annotationCorpus,
   isDirectOutputEntry,
   proseCorpus,
   type CorpusEntry,
@@ -8,23 +7,22 @@ import {
 } from "../content/corpus";
 import { cleanText, sentence, weightedPick } from "../content/grammar/text";
 import type { FolioWorld } from "../content/entities/types";
-import type { AnnotationEntry, DocumentFamily, ManuscriptBlock } from "./model";
+import type { DocumentFamily, ManuscriptBlock } from "./model";
 import { generateMarkov, tokenize, trainMarkov } from "./markov";
 import type { Rng } from "./rng";
 
 export type PassageProfileName = "fragment" | "brief" | "standard" | "extended" | "dense";
 export interface PassageProfile {
-  name: PassageProfileName; blockRange: readonly [number, number]; proseWords: readonly [number, number];
-  annotationBudget: number; abruptEnding: number; illustration: "early" | "middle" | "late" | "any";
+  name: PassageProfileName;
+  illustration: "early" | "middle" | "late" | "any";
 }
-const profiles: readonly (PassageProfile & { weight: number })[] = [
-  { name: "fragment", weight: 10, blockRange: [1, 2], proseWords: [12, 70], annotationBudget: 1, abruptEnding: .55, illustration: "any" },
-  { name: "brief", weight: 24, blockRange: [2, 4], proseWords: [45, 150], annotationBudget: 1, abruptEnding: .22, illustration: "early" },
-  { name: "standard", weight: 38, blockRange: [4, 7], proseWords: [110, 300], annotationBudget: 2, abruptEnding: .08, illustration: "middle" },
-  { name: "extended", weight: 20, blockRange: [6, 10], proseWords: [220, 520], annotationBudget: 3, abruptEnding: .04, illustration: "late" },
-  { name: "dense", weight: 8, blockRange: [8, 14], proseWords: [320, 720], annotationBudget: 4, abruptEnding: .02, illustration: "middle" },
+export const passageProfiles: readonly (PassageProfile & { weight: number })[] = [
+  { name: "fragment", weight: 3, illustration: "any" },
+  { name: "brief", weight: 9, illustration: "early" },
+  { name: "standard", weight: 34, illustration: "middle" },
+  { name: "extended", weight: 35, illustration: "late" },
+  { name: "dense", weight: 19, illustration: "middle" },
 ];
-export const passageProfiles = profiles;
 export interface NarrativePlanTemplate {
   required: readonly NarrativeRole[];
   optional: readonly NarrativeRole[];
@@ -51,16 +49,7 @@ export function narrativePlanFor(family: DocumentFamily): NarrativePlanTemplate 
   return familyNarrativePlans[family] ?? defaultNarrativePlan;
 }
 export function selectPassageProfile(rng: Rng): PassageProfile {
-  return weightedPick(rng, profiles.map((value) => ({ value, weight: value.weight })));
-}
-
-function roleFor(block: ManuscriptBlock, index: number, length: number): NarrativeRole {
-  if (block.type === "colophon") return "colophon";
-  if (block.type === "quotation") return "witness";
-  if (block.type === "verse") return "lament";
-  if (index === 0) return "opening";
-  if (index === length - 1) return "judgment";
-  return index % 3 === 0 ? "consequence" : index % 2 === 0 ? "witness" : "action";
+  return weightedPick(rng, passageProfiles.map((value) => ({ value, weight: value.weight })));
 }
 
 function blockWords(block: ManuscriptBlock): number {
@@ -68,25 +57,6 @@ function blockWords(block: ManuscriptBlock): number {
   if (block.type === "verse") return block.lines.join(" ").split(/\s+/).length;
   if (block.type === "list") return block.items.reduce((n, item) => n + item.text.split(/\s+/).length, 0);
   return 0;
-}
-
-export function shapePassage(blocks: readonly ManuscriptBlock[], profile: PassageProfile, rng: Rng): ManuscriptBlock[] {
-  const desired = rng.int(profile.blockRange[0], profile.blockRange[1]);
-  if (blocks.length <= desired) return [...blocks];
-  const structural = blocks.filter((b) => b.type !== "colophon");
-  const keep = new Set<string>();
-  if (structural[0]) keep.add(structural[0].id);
-  if (profile.name !== "fragment" && structural[1]) keep.add(structural[1].id);
-  const candidates = structural.slice(profile.name === "fragment" ? 1 : 2);
-  while (keep.size < Math.min(desired, structural.length) && candidates.length) {
-    const picked = rng.pick(candidates); keep.add(picked.id);
-    candidates.splice(candidates.indexOf(picked), 1);
-  }
-  if (!rng.chance(profile.abruptEnding)) {
-    const ending = [...blocks].reverse().find((b) => b.type === "colophon");
-    if (ending && keep.size < desired) keep.add(ending.id);
-  }
-  return blocks.filter((b) => keep.has(b.id));
 }
 
 function bindings(world: FolioWorld, rng: Rng): Record<SemanticToken, string> {
@@ -161,10 +131,10 @@ export function realizeText(authored: string, family: DocumentFamily, role: Narr
   const global = proseCorpus.filter((e) => e.family === "global" && e.role === role);
   let pool = exact;
   if (pool.length < 2) pool = [...exact, ...global];
-  if (pool.length < 2) {
-    const seen = new Set(pool.map((value) => value.id));
-    pool = [...pool, ...proseCorpus.filter((value) => value.role === role && !seen.has(value.id))];
-  }
+
+  // The closing hand writes about copying this leaf. A court dispute from
+  // the wider world may never have appeared in it.
+  if (role === "colophon") pool = pool.filter(e => !/<(?:EVIDENCE|STAKES|INSTITUTION)>/.test(e.text));
   if (!pool.length) return { text: authored, mode: "authored", sourceIds: [], rejected: ["empty corpus"], fallback: true };
   if (mode === "compositional") {
     const directPool = pool.filter(isDirectOutputEntry);
@@ -172,7 +142,7 @@ export function realizeText(authored: string, family: DocumentFamily, role: Narr
     const picked = rng.pick(directPool); return { text: sentence(bindSemanticTokens(picked.text, world, rng)), mode, corpusKey: `${family}:${role}`, sourceIds: [picked.id], rejected: [], fallback: false };
   }
   const authoredEntry: CorpusEntry = { ...pool[0], id: `authored:${family}:${role}`, family, text: authored, requiredSlots: [], optionalSlots: [], weight: 2 };
-  const model = trainMarkov([...pool, authoredEntry], 2); const rejected: string[] = [];
+  const model = trainMarkov([...pool, authoredEntry], role === "colophon" ? 3 : 2); const rejected: string[] = [];
   let best: { text: string; score: number } | undefined;
   for (let index = 0; index < 6; index += 1) {
     const raw = generateMarkov(model, rng.fork(`markov:${role}:candidate:${index}`), { minTokens: 6, maxTokens: 52 });
@@ -196,40 +166,10 @@ export function realizeText(authored: string, family: DocumentFamily, role: Narr
   return { text: best.text, mode, corpusKey: `${family}:${role}`, sourceIds, rejected, fallback: false };
 }
 
-const annotationLimits: Record<AnnotationEntry["kind"], [number, number]> = {
-  "canonical-addition": [3, 12], correction: [2, 12], dissent: [3, 15], complaint: [2, 10],
-  "witness-note": [4, 16], variant: [4, 16], reconstruction: [5, 22], colophon: [5, 36],
-};
 export function shortenAtBoundary(text: string, maxWords: number): { text: string; shortened: boolean } {
   const words = text.trim().split(/\s+/); if (words.length <= maxWords) return { text, shortened: false };
   const clauses = text.split(/(?<=[,;:.!?])\s+/); while (clauses.length > 1 && clauses.join(" ").split(/\s+/).length > maxWords) clauses.pop();
   const candidate = clauses.join(" "); if (candidate && candidate.split(/\s+/).length <= maxWords) return { text: sentence(candidate), shortened: true };
   return { text: sentence(words.slice(0, maxWords).join(" ")), shortened: true };
 }
-export function realizeAnnotation(note: AnnotationEntry, world: FolioWorld, rng: Rng): { note: AnnotationEntry; shortened: boolean } {
-  const pool = annotationCorpus.filter((e) => e.annotationKind === note.kind);
-  const limits = annotationLimits[note.kind]; let value = note.text;
-  if (pool.length && rng.chance(.72)) value = bindSemanticTokens(rng.pick(pool).text, world, rng);
-  const shortened = shortenAtBoundary(sentence(value), limits[1]);
-  return { note: { ...note, text: shortened.text }, shortened: shortened.shortened };
-}
-
-export function realizeBlocks(blocks: readonly ManuscriptBlock[], family: DocumentFamily, world: FolioWorld, rng: Rng, trace: string[]): ManuscriptBlock[] {
-  const seen = new Set<string>();
-  return blocks.map((block, index) => {
-    if (block.type !== "paragraph" && block.type !== "quotation" && block.type !== "colophon") return block;
-    const role = roleFor(block, index, blocks.length); const result = realizeText(block.text, family, role, world, rng.fork(`realization:${block.id}`));
-    const normalized = sentence(result.text);
-    if (seen.has(normalized)) {
-      trace.push(`realization ${block.id} -> authored; duplicate candidate rejected; fallback=true`);
-      const fallbackText = sentence(block.text);
-      seen.add(fallbackText);
-      return { ...block, text: fallbackText };
-    }
-    seen.add(normalized);
-    trace.push(`realization ${block.id} -> ${result.mode}; role=${role}; corpus=${result.corpusKey ?? "authored"}; sources=${result.sourceIds.join(",") || "authored"}; candidates=6; rejected=${result.rejected.length}; fallback=${result.fallback}`);
-    return { ...block, text: normalized };
-  });
-}
-
 export function proseWordCount(blocks: readonly ManuscriptBlock[]): number { return blocks.reduce((sum, block) => sum + blockWords(block), 0); }

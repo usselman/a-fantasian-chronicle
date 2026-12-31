@@ -15,7 +15,7 @@ const coverage = process.argv.includes("--coverage");
 
 const blockText = (block: ManuscriptBlock): string => {
   if (block.type === "paragraph" || block.type === "rubric" || block.type === "quotation" || block.type === "colophon") return block.text;
-  if (block.type === "verse") return block.lines.join(" / ");
+  if (block.type === "verse") return [...block.lines, block.refrain].filter(Boolean).join(" / ");
   if (block.type === "list") return block.items.map((item) => item.text).join(" | ");
   if (block.type === "genealogy") return block.people.map((person) => person.name).join(" -> ");
   if (block.type === "lacuna") return `[${block.estimatedLines} lines lost: ${block.reason}]`;
@@ -57,8 +57,8 @@ for (const family of families) {
     const folio = generateFolio(seed, family);
     const profile = folio.trace.find((line) => line.startsWith("passage profile"));
     const variant = folio.trace.find((line) => line.startsWith("family variant"));
-    const wordTarget = folio.trace.find((line) => line.startsWith("word target"));
-    console.log(`\n=== seed=${seed} / family=${family} / ${variant} / ${profile} / ${wordTarget} ===`);
+    const words = folio.trace.find((line) => line.startsWith("words ->"));
+    console.log(`\n=== seed=${seed} / family=${family} / ${variant} / ${profile} / ${words} ===`);
     console.log(`sequence: ${folio.blocks.map((block) => block.type).join(" > ")}`);
     for (const block of folio.blocks) {
       const realization = folio.trace.find((line) => line.startsWith(`realization ${block.id} `));

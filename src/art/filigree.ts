@@ -37,10 +37,26 @@ export function renderFiligree(
     ctx.stroke();
   };
 
-  const inset = spec.scope.startsWith("page") ? 4 : 2;
+  // Small marks sit in the text or the gutter without enclosing the words.
+  if (!spec.scope.startsWith("page")) {
+    const unit = Math.min(width, height) / 12;
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(unit, unit);
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      pixel(-1, 2, colors[0], 2);
+      if (spec.motif === "vine" || spec.motif === "leaf") pixel(1, 3, colors[0]);
+      if (spec.complexity !== "simple") pixel(2, 2, colors[1], 2);
+      if (spec.complexity === "ornate") pixel(-1, 5, colors[2], 2);
+    }
+    pixel(-1, -1, colors[2], 2);
+    return;
+  }
+
+  const inset = 4;
   const corner = Math.max(7, Math.min(24, Math.floor(Math.min(width, height) / 5)));
   const layers = spec.complexity === "ornate" ? 2 : 1;
-  const cornersOnly = spec.scope.endsWith("corners") || spec.scope === "word";
+  const cornersOnly = spec.scope.endsWith("corners");
 
   for (let layer = 0; layer < layers; layer += 1) {
     const offset = inset + layer * 2;
@@ -91,10 +107,8 @@ export function renderFiligree(
 
   drawCorner(inset, inset, 1, 1);
   drawCorner(width - 1 - inset, inset, -1, 1);
-  if (spec.scope !== "word") {
-    drawCorner(inset, height - 1 - inset, 1, -1);
-    drawCorner(width - 1 - inset, height - 1 - inset, -1, -1);
-  }
+  drawCorner(inset, height - 1 - inset, 1, -1);
+  drawCorner(width - 1 - inset, height - 1 - inset, -1, -1);
 
   if (spec.complexity === "ornate") {
     const step = Math.max(12, Math.floor(22 - spec.density * 8));

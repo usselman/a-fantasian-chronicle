@@ -2,7 +2,9 @@ import { families } from "../content/canon/world";
 import { generateFolio } from "../generation/generate";
 import type { DocumentFamily, GeneratedFolio } from "../generation/model";
 import { newSeed } from "../generation/rng";
-import { defaultCoverArt, renderCoverArt } from "../art/coverArt";
+import { renderCoverArt } from "../art/coverArt";
+import { createSigilLexicon } from "../generation/sigils";
+import { renderSigil } from "../manuscript/sigilRenderer";
 import { renderFolio } from "../manuscript/render";
 
 interface State {
@@ -10,13 +12,13 @@ interface State {
   recent: GeneratedFolio[];
 }
 
-function getSeedFromUrl(): string | undefined {
-  return new URL(window.location.href).searchParams.get("seed") ?? undefined;
-}
-
-function setSeedUrl(seed: string): void {
+function setSeedUrl(seed?: string, family?: DocumentFamily): void {
   const url = new URL(window.location.href);
-  url.searchParams.set("seed", seed);
+  url.hash = "";
+  if (seed) url.searchParams.set("seed", seed);
+  else url.searchParams.delete("seed");
+  if (family) url.searchParams.set("family", family);
+  else url.searchParams.delete("family");
   window.history.replaceState(null, "", url);
 }
 
@@ -29,6 +31,9 @@ export function mountApp(root: HTMLElement): void {
   controls.setAttribute("aria-label", "Manuscript controls");
   const open = document.createElement("button");
   open.textContent = "Open the book to a random page";
+  const close = document.createElement("button");
+  close.textContent = "Cover";
+  close.className = "return-to-cover";
   const next = document.createElement("button");
   next.textContent = "Next random page";
   const copy = document.createElement("button");
@@ -61,14 +66,14 @@ export function mountApp(root: HTMLElement): void {
     "Chronicle Cover Printed",
     "Chronicle Hand Achilles",
     "Chronicle Hand Deigratt",
-    "Chronicle Hand Gothique",
+    "Chronicle Hand Fondamento",
   ]) {
     const span = document.createElement("span");
     span.style.fontFamily = `"${font}"`;
     span.textContent = "A Fantasian Chronicle 0123456789 .,;:?!";
     fontProbe.append(span);
   }
-  controls.append(open, next, copy, family, recent);
+
   shell.append(controls, stage, status, fontProbe);
   root.replaceChildren(shell);
 
@@ -78,16 +83,31 @@ export function mountApp(root: HTMLElement): void {
     const cover = document.createElement("section");
     cover.className = "book-cover";
     cover.setAttribute("aria-label", "Closed book cover");
-    const coverCanvas = document.createElement("canvas");
-    coverCanvas.className = "cover-art";
-    coverCanvas.setAttribute("aria-hidden", "true");
-    renderCoverArt(coverCanvas, defaultCoverArt);
     const title = document.createElement("h1");
-    title.textContent = "A Fantasian Chronicle";
-    const glyphs = document.createElement("div");
-    glyphs.className = "cover-glyphs";
-    glyphs.setAttribute("aria-hidden", "true");
-    cover.append(coverCanvas, title, glyphs);
+    const face = document.createElement("button");
+    face.type = "button";
+    face.addEventListener("click", () => open.click());
+    const marks = document.createElement("span");
+    marks.className = "cover-marks";
+    marks.setAttribute("aria-hidden", "true");
+    const glyphs = createSigilLexicon("binding");
+    for (const role of [
+      "source",
+      "place",
+      "feast",
+      "date",
+      "autograph",
+    ] as const)
+      marks.append(renderSigil(glyphs[role]));
+    face.append(
+      "A Fantasian",
+      document.createElement("br"),
+      "Chronicle",
+      renderCoverArt(),
+      marks,
+    );
+    title.append(face);
+    cover.append(title);
     stage.replaceChildren(cover);
   };
 
@@ -96,27 +116,51 @@ export function mountApp(root: HTMLElement): void {
     controls.replaceChildren(open, next, copy, family, recent);
   };
 
-  const show = (seed: string, forced?: DocumentFamily) => {
+  const show = (requestedSeed?: string, forced?: DocumentFamily) => {
     try {
       renderFullControls();
-      const folio = generateFolio(seed, forced);
+      let folio = generateFolio(requestedSeed ?? newSeed(), forced);
+      // Choose the URL seed here. Reading any given URL stays history-independent.
+      if (!requestedSeed) {
+        const repeats = (page: GeneratedFolio) =>
+          state.recent
+            .slice(0, 4)
+            .some(
+              (previous) =>
+                previous.metadata.title === page.metadata.title ||
+                (previous.metadata.family === page.metadata.family &&
+                  previous.variant === page.variant),
+            );
+        for (let tries = 0; tries < 8 && repeats(folio); tries++) {
+          folio = generateFolio(newSeed(), forced);
+        }
+      }
+      const { seed } = folio.metadata;
       state.current = folio;
       state.recent = [
         folio,
-        ...state.recent.filter((r) => r.metadata.seed !== seed),
+        ...state.recent.filter(
+          (r) =>
+            r.metadata.seed !== seed ||
+            r.metadata.family !== folio.metadata.family,
+        ),
       ].slice(0, 8);
-      setSeedUrl(seed);
-      stage.replaceChildren(renderFolio(folio));
+      family.value = forced ?? "";
+      setSeedUrl(seed, forced);
+      stage.replaceChildren(renderFolio(folio), close);
       recent.replaceChildren(
-        ...state.recent.map((r) => {
+        ...state.recent.map((r, index) => {
           const option = document.createElement("option");
-          option.value = r.metadata.seed;
+          option.value = String(index);
           option.textContent = `${r.metadata.folioNumber} ${r.metadata.family}`;
           return option;
         }),
       );
       status.textContent = `Opened folio ${folio.metadata.folioNumber}, ${folio.metadata.family}.`;
-      stage.querySelector<HTMLElement>(".folio")?.focus();
+      stage
+        .querySelector<HTMLElement>(".folio")
+        ?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     } catch (error) {
       const failure = document.createElement("article");
       failure.className = "folio failure";
@@ -133,16 +177,40 @@ export function mountApp(root: HTMLElement): void {
 
   const selectedFamily = () =>
     family.value ? (family.value as DocumentFamily) : undefined;
-  open.addEventListener("click", () => show(newSeed(), selectedFamily()));
-  next.addEventListener("click", () => show(newSeed(), selectedFamily()));
-  copy.addEventListener("click", async () => {
-    await navigator.clipboard?.writeText(window.location.href);
-    status.textContent = "Permalink copied.";
+  close.addEventListener("click", () => {
+    setSeedUrl();
+    family.value = "";
+    renderCover();
+    open.focus();
   });
-  recent.addEventListener("change", () => show(recent.value));
-  const seed = getSeedFromUrl();
+  family.addEventListener("change", () => {
+    if (state.current) show(state.current.metadata.seed, selectedFamily());
+  });
+  open.addEventListener("click", () => show(undefined, selectedFamily()));
+  next.addEventListener("click", () => show(undefined, selectedFamily()));
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      status.textContent = "Permalink copied.";
+      copy.textContent = "Copied";
+      window.setTimeout(() => {
+        copy.textContent = "Copy permalink";
+      }, 1800);
+    } catch {
+      window.prompt("Copy this folio link", window.location.href);
+    }
+  });
+  recent.addEventListener("change", () => {
+    const { seed, family } = state.recent[Number(recent.value)].metadata;
+    show(seed, family);
+  });
+  const params = new URL(window.location.href).searchParams;
+  const seed = params.get("seed");
   if (seed) {
-    show(seed, selectedFamily());
+    show(
+      seed,
+      families.find((item) => item === params.get("family")),
+    );
   } else {
     renderCover();
   }

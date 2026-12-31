@@ -2,9 +2,11 @@
 
 Palette variables live in `src/styles.css`: warm vellum, bone, brown-black ink, faded rubric red, imperial purple, lapis blue, malachite green, ochre, and soot.
 
-Typography uses Cardinal as the default printed manuscript face, with Cardinal Alternate for the cover, folio marks, and initials. Later hands use Achilles, DeiGratia, and 1413 Cursive through generated hand identities. Original body prose remains printed; annotations and autographs use handwritten fonts.
+Cardinal sets the title on the binding, page headings and pale header controls. EB Garamond sets prose and italic refrains. Cardinal Alternate marks folio numbers and initials. Later hands have their own fonts, ink colors and angles.
 
-The cover is a dark worn object with the title set in `Chronicle Cover Printed` only on that surface. It has its own deterministic pixel-art canvas with corner fittings, glyph bands, wear marks, and a central seal; this cover art is independent from folio generation. Interior pages use a vellum surface with a deterministic embedded pixel-art figure framed within the text flow. The figure uses a small mirrored grid, nearest-neighbor scaling, and sigil captions while keeping the surrounding prose as selectable DOM text.
+The binding has two birds and a sprig cut from simple SVG paths on an oxblood field. Five smaller marks come from the same sigil vocabulary as the interior. The title is live text. Either the cover or the button above it opens the book.
+
+Interior pages use flat unruled vellum. Prose runs in two columns when space permits. Hymns and laments keep their stanzas in one column with hanging indents. A folio’s seed determines a mirrored 18 by 18 pixel glyph that stays the same across readings.
 
 Semantic labels use procedural inline SVG sigils. Decorative border marks and stains are hidden from assistive technology; semantic sigils carry accessible labels. Footnotes occupy a lower commentary region with handwritten typography and bidirectional sigil links.
 
@@ -22,8 +24,4 @@ canvases with pixel smoothing disabled. All corner geometry is orthogonal: neste
 L-brackets, square knots, and sparse ruled accents. Simple, flourished, and ornate
 specs vary density without changing the text or its accessibility order.
 
-Inline targets exclude drop-cap paragraphs so decoration never suppresses the
-established manuscript typography. Canvases are decorative and `aria-hidden`;
-the underlying sentence or word remains ordinary readable text. Page, block, and
-inline canvases use generous padding, restrained opacity, and pointer-free
-positioning to avoid competing with notes, anchors, or controls.
+Inline targets exclude drop-cap paragraphs. A small pixel ornament marks a phrase or sits beside a paragraph in the gutter. These decorative canvases are hidden from assistive technology and leave the text selectable.

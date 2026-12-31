@@ -27,7 +27,7 @@ function printBlock(block: ManuscriptBlock): void {
     console.log(`{${block.sigilRole ?? "source"}} ${block.text}`);
   if (block.type === "quotation")
     console.log(`${block.speaker}: ${block.text}`);
-  if (block.type === "verse") console.log(block.lines.join("\n"));
+  if (block.type === "verse") console.log([...block.lines, block.refrain].filter(Boolean).join("\n"));
   if (block.type === "list")
     console.log(
       block.items
@@ -53,7 +53,7 @@ for (let i = 0; i < count; i += 1) {
     family && families.includes(family)
       ? family
       : families[i % families.length];
-  const folio = generateFolio(`${seed}-${i}`, selected);
+  const folio = generateFolio(args.has("--exact") ? seed : `${seed}-${i}`, selected);
   if (json) {
     console.log(JSON.stringify(folio, null, 2));
   } else {

@@ -1,135 +1,40 @@
-import { createRng } from "../generation/rng";
+// A single two-colour printer's mark. The two birds share one cut.
+const bird = `
+  M94 37 L71 32 Q65 23 55 27 L43 23 L48 31 L38 32 L48 37
+  Q52 47 61 43 C75 57 53 61 53 78
+  C45 62 24 65 12 50 Q14 75 26 85 L4 122 L37 101
+  L42 103 L41 127 L35 131 H54 L46 126 L47 104
+  L55 104 L61 122 L55 126 H74 L65 121 L60 103
+  Q71 101 77 87 C84 69 65 60 70 42 Z
+  M55 34 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0
+  M71 36 L87 37 L71 38 Z
+  M64 45 C76 60 44 79 71 86 C54 74 80 59 64 45
+  M20 63 Q45 74 54 88 Q34 83 20 63
+  M23 76 Q39 93 58 93 Q36 98 23 76
+  M17 108 L31 89 L34 92 Z
+`;
 
-export interface CoverArtSpec {
-  seed: string;
-  palette: readonly string[];
-}
+const sprig = `
+  M100 38 L93 22 L100 9 L107 22 Z
+  M98 117 V59 Q83 57 80 43 Q95 44 100 56 Q105 44 120 43 Q117 57 102 59 V117 L111 131 H89 Z
+  M98 88 Q83 86 83 69 Q97 71 98 88 M102 88 Q103 71 117 69 Q117 86 102 88
+  M98 111 Q82 109 80 95 Q97 96 98 111 M102 111 Q103 96 120 95 Q118 109 102 111
+`;
 
-export const defaultCoverArt: CoverArtSpec = {
-  seed: "chronicle-cover:v1",
-  palette: ["#2a1710", "#5e3b22", "#9d2f27", "#b58a2a", "#263f7c", "#356846"],
-};
-
-export function renderCoverArt(
-  canvas: HTMLCanvasElement,
-  spec: CoverArtSpec,
-): void {
-  const width = 360;
-  const height = 500;
-  const scale = 2;
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const rng = createRng(spec.seed);
-  ctx.scale(scale, scale);
-  ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = "#21150f";
-  ctx.fillRect(0, 0, width, height);
-  //drawWear(ctx, rng, spec, width, height);
-  //drawCornerFittings(ctx, spec, width, height);
-  drawCentralSeal(ctx, rng, spec, width, height);
-  drawGlyphBands(ctx, rng, spec, width, height);
-}
-
-function drawWear(
-  ctx: CanvasRenderingContext2D,
-  rng: ReturnType<typeof createRng>,
-  spec: CoverArtSpec,
-  width: number,
-  height: number,
-): void {
-  ctx.globalAlpha = 0.22;
-  for (let i = 0; i < 90; i += 1) {
-    ctx.fillStyle = rng.pick(spec.palette);
-    ctx.fillRect(
-      rng.int(18, width - 18),
-      rng.int(18, height - 18),
-      rng.int(1, 5),
-      rng.int(1, 11),
-    );
+export function renderCoverArt(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 200 140");
+  svg.setAttribute("class", "cover-art");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [index, d] of [bird, bird, sprig].entries()) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("fill-rule", "evenodd");
+    if (index === 1)
+      path.setAttribute("transform", "translate(200 0) scale(-1 1)");
+    svg.append(path);
   }
-  ctx.globalAlpha = 1;
-}
-
-function drawCornerFittings(
-  ctx: CanvasRenderingContext2D,
-  spec: CoverArtSpec,
-  width: number,
-  height: number,
-): void {
-  ctx.fillStyle = "#6f5735";
-  for (const [x, y] of [
-    [28, 28],
-    [width - 58, 28],
-    [28, height - 58],
-    [width - 58, height - 58],
-  ]) {
-    ctx.fillRect(x, y, 30, 8);
-    ctx.fillRect(x, y, 8, 30);
-    ctx.fillStyle = spec.palette[2];
-    ctx.fillRect(x + 12, y + 12, 7, 7);
-    ctx.fillStyle = "#6f5735";
-  }
-}
-
-function drawCentralSeal(
-  ctx: CanvasRenderingContext2D,
-  rng: ReturnType<typeof createRng>,
-  spec: CoverArtSpec,
-  width: number,
-  height: number,
-): void {
-  ctx.save();
-  ctx.translate(width / 2, height * 0.62);
-  ctx.strokeStyle = spec.palette[2];
-  ctx.lineWidth = 1;
-  for (let radius = 58; radius >= 28; radius -= 15) {
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 12; i += 1) {
-    ctx.rotate(Math.PI / 6);
-    ctx.fillStyle = rng.pick([
-      spec.palette[2],
-      spec.palette[2],
-      spec.palette[2],
-    ]);
-    ctx.fillRect(-3, -72, 2, rng.int(12, 36));
-  }
-  ctx.restore();
-}
-
-function drawGlyphBands(
-  ctx: CanvasRenderingContext2D,
-  rng: ReturnType<typeof createRng>,
-  spec: CoverArtSpec,
-  width: number,
-  height: number,
-): void {
-  ctx.strokeStyle = spec.palette[2];
-  ctx.lineWidth = 1;
-  for (const y of [86, height - 94]) {
-    for (let x = 62; x < width - 62; x += 22) {
-      ctx.beginPath();
-      const variant = rng.int(0, 3);
-      if (variant === 0) {
-        ctx.moveTo(x, y + 10);
-        ctx.lineTo(x + 8, y - 10);
-        ctx.lineTo(x + 16, y + 10);
-      } else if (variant === 1) {
-        ctx.rect(x, y - 8, 14, 16);
-      } else if (variant === 2) {
-        ctx.arc(x + 7, y, 7, 0, Math.PI * 2);
-      } else {
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + 16, y);
-        ctx.moveTo(x + 8, y - 9);
-        ctx.lineTo(x + 8, y + 9);
-      }
-      ctx.stroke();
-    }
-  }
+  return svg;
 }

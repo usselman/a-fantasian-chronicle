@@ -4,7 +4,7 @@ import { createRng } from "./rng";
 const handwritten = [
   "Chronicle Hand Achilles",
   "Chronicle Hand Deigratt",
-  "Chronicle Hand Gothique",
+  "Chronicle Hand Fondamento",
 ] as const;
 
 export function createHands(seed: string, meta: FolioMetadata): HandIdentity[] {

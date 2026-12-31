@@ -1,8 +1,8 @@
 # A Fantasian Chronicle
 
-A small static TypeScript application that opens a fictional sacred manuscript to a deterministic folio. It generates structured pages from a seeded world context, renders readable manuscript blocks, draws deterministic manuscript art, and keeps provenance, hands, sigils, annotations, and page damage in the generated model.
+Open the cover to draw a page of a fictional sacred manuscript. Choose a form from **Any family** to see another account of the same mystery. **Next random page** draws a different seed and keeps the selected form. Choose the first option to return to mixed browsing.
 
-Without a `?seed=` parameter, the app opens on a closed cover. Press **Open the book to a random page** to generate a folio and update the URL. Loading a direct `?seed=...` permalink bypasses the cover and recreates the same text, hands, sigils, annotations, and page art.
+Try `?seed=reading-3&family=dream`, then read the same event as an epistle or a hymn. Permalinks preserve the seed and any selected form. Generation is local and deterministic within a release. Earlier links open new readings after a generator revision.
 
 ## Development
 
@@ -28,19 +28,16 @@ npm run check
 
 The production site is built by Vite with `base: /a-fantasian-chronicle/`.
 
-## Manuscript System
+## Manuscript system
 
-- The closed cover title uses `Chronicle Cover Printed`; printed manuscript text uses the standard manuscript face.
-- Cardinal Alternate is used for cover lettering, folio marks, and initials.
-- Later hands use Achilles, DeiGratia, and 1413 Cursive through deterministic hand identities.
-- Footnotes are lower-page manuscript annotations linked by procedural SVG sigils.
-- Accepted later additions remain inline and carry a provenance sigil.
-- The cover has its own deterministic pixel-art canvas and glyph ornament. Folio illustrations remain embedded framed pixel-art figures inside the manuscript text flow, leaving prose selectable DOM text.
-- Font files are served from `public/assets/fonts` under the GitHub Pages base path. No license files are present in the repo, so they are documented as user-supplied assets with licensing not asserted here.
+- The [writer’s guide](docs/content-authoring.md) explains the shared mysteries, rival accounts and form-specific writers.
+- The [generation notes](docs/generation-architecture.md) describe how the writers use a seed and how the revision was evaluated.
+- EB Garamond and Fondamento ship locally via Fontsource. Their licenses are in `public/assets/fonts/licenses`. Cardinal sets titles and controls. Cardinal Alternate sets initials and folio numbers.
+- The binding uses SVG paths. The mirrored page glyphs use a seeded pixel grid. All prose remains selectable. Sigils link comments to passages in both directions.
 
 ## Deployment
 
-GitHub Actions deploys `dist` through the supported Pages artifact flow in `.github/workflows/pages.yml`. In repository settings, enable GitHub Pages with source set to **GitHub Actions**.
+A push to `main` starts both Pages and Build HTML. Pages uses the project base path. The itch build uses relative paths, reads the target from `product.env` and uploads via Butler when configured. Use `npm run build:itch` for a local HTML bundle.
 
 ## Structure
 

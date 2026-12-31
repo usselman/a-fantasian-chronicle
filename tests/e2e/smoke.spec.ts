@@ -88,7 +88,7 @@ test("embedded art, fonts, and assets load under the Pages base path", async ({
       cover: document.fonts.check('16px "Chronicle Cover Printed"'),
       achilles: document.fonts.check('16px "Chronicle Hand Achilles"'),
       deigratt: document.fonts.check('16px "Chronicle Hand Deigratt"'),
-      gothique: document.fonts.check('16px "Chronicle Hand Gothique"'),
+      fondamento: document.fonts.check('16px "Chronicle Hand Fondamento"'),
     };
   });
   expect(fontStatus).toEqual({
@@ -97,7 +97,7 @@ test("embedded art, fonts, and assets load under the Pages base path", async ({
     cover: true,
     achilles: true,
     deigratt: true,
-    gothique: true,
+    fondamento: true,
   });
   expect(failed).toEqual([]);
 });
@@ -114,16 +114,112 @@ test("procedural filigree decorates page, block, and inline text safely", async 
   for (let index = 0; index < 3; index += 1) {
     await expect(canvases.nth(index)).toHaveAttribute("aria-hidden", "true");
     expect(
-      await canvases.nth(index).evaluate((node) =>
-        getComputedStyle(node).imageRendering,
-      ),
+      await canvases
+        .nth(index)
+        .evaluate((node) => getComputedStyle(node).imageRendering),
     ).toBe("pixelated");
   }
-  const decoratedText = (await page.locator(".filigree-inline").innerText()).trim();
+  const decoratedText = (
+    await page.locator(".filigree-inline").innerText()
+  ).trim();
   expect(decoratedText.length).toBeGreaterThan(4);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".folio")).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+});
+
+test("reading one mystery in another form survives links and recent history", async ({
+  page,
+}) => {
+  await page.goto("/a-fantasian-chronicle/?seed=reading-3&family=epistle");
+  const letter = await page.locator(".folio-body").innerText();
+  const title = await page.locator(".folio-title").innerText();
+  const emblem = await page
+    .locator(".folio-art canvas")
+    .getAttribute("aria-label");
+  const form = page.getByRole("combobox", { name: "Document family" });
+  await form.selectOption("hymn");
+  await expect(page.locator(".folio-title")).toHaveText(title);
+  await expect(page.locator(".folio-art canvas")).toHaveAttribute(
+    "aria-label",
+    emblem!,
+  );
+  await expect(page.locator(".verse").first()).toBeVisible();
+  const hymn = await page.locator(".folio-body").innerText();
+  expect(new URL(page.url()).searchParams.get("family")).toBe("hymn");
+  await page.getByRole("combobox", { name: "Recent folios" }).selectOption("1");
+  expect(await page.locator(".folio-body").innerText()).toBe(letter);
+  await form.selectOption("hymn");
+  await page.reload();
+  expect(await page.locator(".folio-body").innerText()).toBe(hymn);
+  await expect(form).toHaveValue("hymn");
+  await page.getByRole("button", { name: "Cover", exact: true }).click();
+  await expect(page.locator(".book-cover")).toBeVisible();
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("paper stays unruled and all forms fit the viewport", async ({ page }) => {
+  await page.goto("/a-fantasian-chronicle/?seed=paper");
+  const form = page.getByRole("combobox", { name: "Document family" });
+  const options = await form
+    .locator("option")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("value")).filter(Boolean),
+    );
+  for (const family of options) {
+    await form.selectOption(family!);
+    await expect(page.locator(".folio")).toBeVisible();
+    const layout = await page.locator(".folio").evaluate(async (node) => {
+      await document.fonts.ready;
+      return {
+        surface: getComputedStyle(node).backgroundImage,
+        overflow: Math.max(
+          node.scrollWidth - node.clientWidth,
+          document.documentElement.scrollWidth - innerWidth,
+        ),
+      };
+    });
+    expect(layout.surface).not.toContain("repeating-");
+    expect(layout.overflow, family!).toBeLessThanOrEqual(1);
+  }
+});
+
+test("the vector binding opens to a seeded, mirrored pixel glyph", async ({
+  page,
+}) => {
+  await page.goto("/a-fantasian-chronicle/");
+  await expect(page.locator("svg.cover-art")).toBeVisible();
+  await page.locator(".book-cover button").click();
+  await expect(page.locator(".controls button")).toHaveText([
+    "Open the book to a random page",
+    "Next random page",
+    "Copy permalink",
+  ]);
+  const glyph = page.locator(".folio-art canvas");
+  const pixels = await glyph.evaluate((canvas: HTMLCanvasElement) => {
+    const { width, height } = canvas;
+    const data = canvas
+      .getContext("2d")!
+      .getImageData(0, 0, width, height).data;
+    const colors = new Uint32Array(data.buffer);
+    return {
+      mirrored: colors.every(
+        (color, i) => colors[i + width - 1 - 2 * (i % width)] === color,
+      ),
+      colors: new Set(colors).size,
+      url: canvas.toDataURL(),
+    };
+  });
+  expect(pixels.mirrored).toBe(true);
+  expect(pixels.colors).toBeGreaterThan(2);
+  await page.reload();
+  expect(
+    await glyph.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()),
+  ).toBe(pixels.url);
+  await page.getByRole("button", { name: "Next random page" }).click();
+  expect(
+    await glyph.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()),
+  ).not.toBe(pixels.url);
 });

@@ -4,7 +4,7 @@ import { generateFolio } from "./generate";
 import type { GeneratedFolio, ManuscriptBlock } from "./model";
 import { passesPhonotactics } from "../content/language";
 import { annotationCorpus, proseCorpus, validateCorpus } from "../content/corpus";
-import { rejectCandidate } from "./realization";
+import { proseWordCount, rejectCandidate } from "./realization";
 
 export interface ValidationResult {
   checked: number;
@@ -124,8 +124,7 @@ export function validateSeeds(count: number): ValidationResult {
     for (const place of folio.world.nearbyPlaces) places.add(place.displayName);
     for (const manuscript of folio.world.manuscripts)
       manuscripts.add(manuscript.displayName);
-    const variant =
-      folio.trace[0]?.replace("family variant -> ", "") ?? "unknown";
+    const variant = folio.variant;
     familyVariants[folio.metadata.family] ??= {};
     familyVariants[folio.metadata.family][variant] =
       (familyVariants[folio.metadata.family][variant] ?? 0) + 1;
@@ -171,7 +170,8 @@ export function validateSeeds(count: number): ValidationResult {
         failures.push(`${i}: empty annotation ${annotation.id}`);
     }
     const wordCount = text.split(/\s+/).filter(Boolean).length;
-    if (wordCount < 8 || wordCount > 1050)
+    const body = folio.blocks.filter(b => b.type !== "colophon" && b.type !== "rubric");
+    if (proseWordCount(body) < 70 || wordCount > 1050)
       failures.push(`${i}: word count ${wordCount}`);
     if (/\s{2,}/.test(text)) failures.push(`${i}: doubled space`);
     if (/[.!?]{2,}/.test(text)) failures.push(`${i}: doubled punctuation`);

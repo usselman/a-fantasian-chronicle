@@ -8,7 +8,9 @@ export function createContext(
   rng: Rng,
   forcedFamily?: DocumentFamily,
 ): { metadata: FolioMetadata; world: ReturnType<typeof createFolioWorld> } {
-  const family = forcedFamily ?? rng.pick(families);
+  // Consume the same draw even when the reader changes the form.
+  const defaultFamily = rng.pick(families);
+  const family = forcedFamily ?? defaultFamily;
   const folioWorld = createFolioWorld(seed, rng.fork("world"));
   const manuscript = folioWorld.manuscripts[0];
   const scribe = folioWorld.scribes[0];

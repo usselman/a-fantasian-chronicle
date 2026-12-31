@@ -1,46 +1,35 @@
-# Content Authoring
+# Writing a folio
 
-Add new vocabulary in `src/content/canon/world.ts`. Keep names fictional and regionally coherent. Avoid direct lifts from real sacred languages or generic abstractions such as cosmic enlightenment.
+Start in `src/content/documents`. A new page needs a reason to exist for someone in this world.
 
-Document families live in `src/content/documents/families.ts`. Each writer receives bound `FolioMetadata`, a seeded RNG, and the generated `FolioWorld`, then returns a `DocumentPlan` with a variant, blocks, and annotations. Use world entities rather than finished hardcoded names.
+## The mystery
 
-Language and entity extension points:
+In `mysteries.ts`, give a mystery a concrete object, a miracle, a command that can be acted upon, an invocation, a response, a hidden teaching, a physical consequence and a marginal observation. Write a second account for the same object in `rivals`. If the miracle changes, change the evidence left behind. The page glyph comes from the seed automatically.
 
-- Add or adjust source fragments in `src/content/language/phonemes.ts`.
-- Add phonological behavior in `src/content/language/phonology.ts`.
-- Add word-shape or repair behavior in `src/content/language/words.ts`.
-- Add material vocabulary in `src/content/lexicon/domains.ts`.
-- Add person/place/institution/manuscript patterns in `src/content/entities/factories.ts`.
-- Add reusable prose realization helpers in `src/content/grammar/realize.ts`.
+The sign must be a lower-case past-tense clause that can follow both “when” and “they say that”. Keep the command in the imperative without a final stop. The other sentences carry their own punctuation. Check the response by reading it aloud after each stanza.
 
-Prefer typed blocks: paragraphs, rubrics, quotations, sigil-labelled lists, verse, genealogy, lacuna, illustration, and colophon. Do not return HTML.
+## The voices
 
-Use `withAnchor` and `foot(...)` for noncanonical witness notes, corrections, complaints, variants, and dissent. Use `acceptedAddition(...)` for canonical later additions that remain inline. Visible labels should be sigils, not phrases like `Later hand:` or `Judgment:`.
+`leaf.ts` holds the people and material details shared by a seed. Keep related choices together. A glassblower's small gift, habitual gesture, and its effect are chosen as one unit. Add a writer to the registry in `families.ts` and use the typed helpers for paragraphs, verse, rubrics, quotations, lists, genealogies and damage.
 
-Examples:
+| File | What to keep together |
+| --- | --- |
+| `voices.ts` | The threshold and return of a dream. The occasion, consequence, request and closing of a letter. |
+| `songs.ts` | A call and its answering voice. A loss and the physical detail that comes back in the last stanza. |
+| `tales.ts` | A parable’s problem and reversal, a missing property of the world and its origin, a vow and a relic. |
+| `records.ts` | A decree and its aftermath, a rule and its exception, an animal and its teaching, a line of descent and the reason it breaks, a cycle and its observances. |
+| `readings.ts` | A saying and the gesture that transmits it, a problem of interpretation and its cost, an omen and its fulfillment. |
 
-```ts
-withAnchor(
-  paragraph("p-2", "The frontier copy reverses the order."),
-  "ann-law-1-anchor",
-  "variant-copy",
-);
-foot(
-  "ann-law-1",
-  "p-2",
-  "variant",
-  "hand-editor",
-  "variant-copy",
-  "Archive examiners keep both orders.",
-);
-```
+Choose a stable movement name for the return value. Use the short, long and dense flags to vary how much of the event is witnessed. Never put the only request, answer or reversal behind a length flag. Keep at least one paragraph or stanza for the annotator. The annotation pass finds the sign or the object in the actual text and links a witness to that passage.
 
-Validate with:
+## Reading aloud
+
+These commands compare three versions of one event. Omit `--exact` and add `--count 10` to read ten different events in a single form.
 
 ```sh
-npm run sample -- --family law --seed editorial --count 5
-npm run sample -- --seed editorial --count 15 --show-world --show-language --show-plan
+npm run sample -- --family dream --seed reading-3 --exact
+npm run sample -- --family epistle --seed reading-3 --exact
+npm run sample -- --family hymn --seed reading-3 --exact
 npm run validate:content
+npm run check
 ```
-
-New content should include concrete place, person or object, institutional pressure, a family-specific movement, and a motivated disagreement. Instability should resemble manuscript phenomena: variants, corrections, erased branches, lacunae, interpolations, and witness disagreements.

@@ -29,5 +29,9 @@
     "typescript-eslint": "^8.35.1",
     "vite": "^7.0.2",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@fontsource-variable/eb-garamond": "^6.0.2",
+    "@fontsource/fondamento": "^6.0.0"
   }
 }

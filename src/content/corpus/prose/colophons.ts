@@ -5,7 +5,7 @@ export const colophonCorpus: readonly CorpusEntry[] = [
   ...entries("colophon-copy", "global", "colophon", [
     "Copied at <PLACE> while the ink remained cold.",
     "<SCRIBE> finished this leaf before the final bell.",
-    "Compared with <MANUSCRIPT>; the doubtful line remains.",
+    "The doubtful line remains as I found it at <PLACE>.",
     "Copied from a wet exemplar and trusted only this far.",
     "The first hand ends here; the stain continues.",
     "Finished under poor light with one reed remaining.",
@@ -27,7 +27,7 @@ export const colophonCorpus: readonly CorpusEntry[] = [
     "The seal came later than the fold.",
     "Rain entered before the archive mark.",
     "The lower stain belongs to another binding.",
-    "<MANUSCRIPT> preserves the shorter ending.",
+    "At <PLACE> the last line is sung twice.",
     "A kitchen hand rescued these lines.",
     "The margin was scraped before winter court.",
     "No owner admitted the green correction.",

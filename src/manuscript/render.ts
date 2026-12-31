@@ -277,14 +277,17 @@ function renderHeader(folio: GeneratedFolio): HTMLElement {
     sigil(folio, "date"),
     sigil(folio, "place"),
   );
+  const title = el("h1", "folio-title");
+  text(title, folio.metadata.title);
   const folioMark = el("span", "folio-mark");
   text(folioMark, folio.metadata.folioNumber);
   const rubric = el("p", "running-rubric");
   text(
     rubric,
-    `The ${folio.metadata.family.replace("-", " ")} of ${folio.metadata.region}`,
+    `${folio.metadata.family.replace("-", " ")} · ${folio.world.primaryPlace.root}`,
   );
-  header.append(line, folioMark, rubric);
+  line.append(folioMark);
+  header.append(line, title, rubric);
   return header;
 }
 
@@ -319,7 +322,7 @@ export function renderFolio(folio: GeneratedFolio): HTMLElement {
   );
   article.dataset.seed = folio.metadata.seed;
   article.tabIndex = -1;
-  article.setAttribute("aria-label", folio.pageArt.accessibleDescription);
+  article.setAttribute("aria-label", folio.metadata.title);
   const content = el("div", "folio-content");
   const body = el("section", "folio-body");
   body.setAttribute("aria-label", folio.metadata.title);

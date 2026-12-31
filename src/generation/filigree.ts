@@ -38,9 +38,7 @@ function complexityFor(value: number): FiligreeComplexity {
 
 function dimensions(scope: FiligreeScope): readonly [number, number] {
   if (scope === "page-frame" || scope === "page-corners") return [272, 356];
-  if (scope === "word") return [96, 24];
-  if (scope === "sentence") return [196, 42];
-  return [224, 78];
+  return [12, 12];
 }
 
 function makeSpec(

@@ -1,3 +1,6 @@
+import type { FolioWorld } from "../content/entities/types";
+import type { Vessel } from "../content/documents/mysteries";
+
 export type DocumentFamily =
   | "chronicle"
   | "transmitted-saying"
@@ -14,8 +17,6 @@ export type DocumentFamily =
   | "bestiary"
   | "dream"
   | "calendar";
-
-import type { FolioWorld } from "../content/entities/types";
 
 export interface FolioMetadata {
   seed: string;
@@ -235,6 +236,7 @@ export interface ScribalAnomaly {
 }
 
 export interface OrnamentSpec {
+  vessel: Vessel;
   seed: string;
   family: IllustrationFamily;
   palette: string[];
@@ -310,6 +312,7 @@ export interface ChaosProfile {
 }
 
 export interface GeneratedFolio {
+  variant: string;
   metadata: FolioMetadata;
   world: FolioWorld;
   blocks: ManuscriptBlock[];
